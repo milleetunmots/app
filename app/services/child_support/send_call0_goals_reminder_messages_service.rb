@@ -1,7 +1,6 @@
 class ChildSupport::SendCall0GoalsReminderMessagesService
 
   BUNDLE = ['Rappel de petite mission — appel 0', 'rappel_mission_appel0'].freeze
-  CALL_GOALS_REGEX = /Voici votre petite mission :\r\n([\s\S]*?)\r\nQuand vous aurez essayé/.freeze
   TYPEFORM_URL_REGEX = /https?:\/\/[^\/]+\/c[03](\/\S*)?(\?\S+)?/.freeze
 
   attr_reader :errors
@@ -13,10 +12,10 @@ class ChildSupport::SendCall0GoalsReminderMessagesService
   end
 
   def call
-    @group.child_supports.where(call1_previous_goals_follow_up: [nil, '']).where.not(call0_goals_sms: [nil, '']).where.not(call1_status: 'OK').find_each do |child_support|
+    @group.child_supports.where(call1_previous_goals_follow_up: [nil, '']).where.not(call0_goals_sms: [nil, '']).where.not(call0_goal_sent: [nil, '']).where.not(call1_status: 'OK').find_each do |child_support|
       @child_support = child_support
       message_informations
-      next unless @call_goal.present? && @typeform_link.present?
+      next if @typeform_link.blank?
 
       program_reminder
     end
@@ -26,7 +25,7 @@ class ChildSupport::SendCall0GoalsReminderMessagesService
   private
 
   def message_informations
-    @call_goal = @child_support.call0_goal_sent.presence || @child_support.call0_goals_sms.match(CALL_GOALS_REGEX)&.[](1)&.strip
+    @call_goal = @child_support.call0_goal_sent
     @typeform_link = @child_support.call0_goals_sms.match(TYPEFORM_URL_REGEX)&.[](0)
     @recipient = ["parent.#{@child_support.parent1.id}"]
   end
