@@ -60,6 +60,7 @@ class Child < ApplicationRecord
 
   GENDERS = %w[m f].freeze
   GROUP_STATUS = %w[waiting active paused stopped disengaged not_supported].freeze
+  STOP_SUPPORT_AGE_IN_MONTHS = 35
   # Inscriptions arrivées via une URL proposée par une IA générative : ni
   # financées, ni ciblées. Correspondance par sous-chaîne, insensible à la casse.
   AI_SOURCE_KEYWORDS = %w[chatgpt claude gemini].freeze
@@ -457,7 +458,7 @@ class Child < ApplicationRecord
   end
 
   def self.more_than_thirty_five
-    months_gteq(35).where(group_status: 'active')
+    months_gteq(STOP_SUPPORT_AGE_IN_MONTHS).where(group_status: 'active')
   end
 
   # ---------------------------------------------------------------------------

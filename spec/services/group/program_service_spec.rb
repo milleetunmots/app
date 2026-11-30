@@ -3,6 +3,16 @@ require 'rails_helper'
 RSpec.describe Group::ProgramService do
   include ActiveJob::TestHelper
 
+  describe '.select_module_date' do
+    it 'retourne le vendredi précédant la 11e semaine pour le module 2' do
+      expect(described_class.select_module_date(started_at: Date.new(2026, 1, 5), module_index: 3)).to eq Date.new(2026, 3, 20)
+    end
+
+    it 'retourne le lundi suivant la 16e semaine pour le module 3' do
+      expect(described_class.select_module_date(started_at: Date.new(2026, 1, 5), module_index: 4)).to eq Date.new(2026, 5, 4)
+    end
+  end
+
   let!(:group) { FactoryBot.create(:group) }
 
   let!(:four_months_child) { FactoryBot.create(:child, birthdate: Time.zone.now.months_ago(4), group: group, group_status: 'active') } # four_to_ten
