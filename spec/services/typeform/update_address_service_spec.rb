@@ -180,6 +180,28 @@ RSpec.describe Typeform::UpdateAddressService do
       end
     end
 
+    context "quand l'adresse saisie contient des caractères interdits" do
+      let(:form_responses_with_forbidden_characters) do
+        form_responses.deep_merge(
+          hidden: { st: parent.security_token },
+          form_id: updating_address_typeform_id,
+          answers: [
+            { "type": "text", "text": "12 rue_des Lilas #3 *", "field": { "id": address_typeform_address_field } },
+            { "type": "text", "text": "Famille=Martin", "field": { "id": address_typeform_letterbox_name_field } }
+          ]
+        )
+      end
+
+      it 'les remplace par des espaces et laisse le parent valide' do
+        Typeform::UpdateAddressService.new(form_responses_with_forbidden_characters).call
+
+        parent.reload
+        expect(parent.address).to eq('12 rue des Lilas 3')
+        expect(parent.letterbox_name).to eq('Famille Martin')
+        expect(parent).to be_valid
+      end
+    end
+
     context 'when parent saves successfully' do
       let(:form_responses) do
         super().deep_merge(
