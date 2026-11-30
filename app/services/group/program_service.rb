@@ -6,6 +6,13 @@ class Group
 
     attr_reader :errors
 
+    # If you update select_module_date, check remaining_module_count in children_support_modules_controller
+    def self.select_module_date(started_at:, module_index:)
+      return (started_at + 7.weeks + MODULE_ZERO_DURATION).prev_occurring(:friday) if module_index == 3
+
+      (started_at + ((module_index - 2) * 8.weeks) - 4.weeks + MODULE_ZERO_DURATION).next_occurring(:monday)
+    end
+
     def initialize(group)
       @errors = []
       @group = group
@@ -127,18 +134,16 @@ class Group
     end
 
     def program_sms_to_choose_module2_to_parents
-      # If you update select_module_date, check remaining_module_count in children_support_modules_controller
       # "Module 2" ==> module_index 3
-      select_module_date = (@group.started_at + 7.weeks + MODULE_ZERO_DURATION).prev_occurring(:friday)
+      select_module_date = self.class.select_module_date(started_at: @group.started_at, module_index: 3)
       ChildrenSupportModule::SelectModuleJob.set(wait_until: select_module_date.to_datetime.change(hour: @hour)).perform_later(@group.id, select_module_date, 3)
     end
 
     def program_sms_to_choose_module_to_parents
-       # If you update select_module_date, check remaining_module_count in children_support_modules_controller
       return if @group.support_modules_count < 3
 
       (4..@group.support_modules_count).each do |module_index|
-        select_module_date = (@group.started_at + ((module_index - 2) * 8.weeks) - 4.weeks + MODULE_ZERO_DURATION).next_occurring(:monday)
+        select_module_date = self.class.select_module_date(started_at: @group.started_at, module_index: module_index)
         ChildrenSupportModule::SelectModuleJob.set(wait_until: select_module_date.to_datetime.change(hour: @hour)).perform_later(@group.id, select_module_date, module_index)
       end
     end

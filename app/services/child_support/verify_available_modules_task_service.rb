@@ -9,8 +9,7 @@ class ChildSupport::VerifyAvailableModulesTaskService
   def call
     @group.children.where(group_status: 'active').each do |child|
       @children_with_missing_child_support << child.id and next unless child.child_support
-      # this child will have its status set to "stopped" when SelectModuleJob runs, we can ignore
-      next if child.birthdate < 36.months.ago
+      next if stopped_at_next_module_selection?(child)
 
       create_child_support_link(child)
     end
@@ -34,6 +33,16 @@ class ChildSupport::VerifyAvailableModulesTaskService
   end
 
   private
+
+  def stopped_at_next_module_selection?(child)
+    child.birthdate <= next_select_module_date - Child::STOP_SUPPORT_AGE_IN_MONTHS.months
+  end
+
+  def next_select_module_date
+    @next_select_module_date ||= (3..@group.support_modules_count)
+                                 .map { |module_index| Group::ProgramService.select_module_date(started_at: @group.started_at, module_index: module_index) }
+                                 .find { |date| date >= Time.zone.today } || Time.zone.today
+  end
 
   def create_child_support_link(child)
     parent1_unavailbable_modules = child.child_support.parent1_available_support_module_list.nil? || child.child_support.parent1_available_support_module_list.reject(&:blank?).empty?
