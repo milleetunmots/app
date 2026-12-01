@@ -395,7 +395,7 @@ ActiveAdmin.register ChildSupport do
               decorated = resource.decorate
               li class: 'string input optional stringish scheduled-call-info' do
                 text_node decorated.display_scheduled_call_info
-                if decorated.should_show_reminder_button?
+                if decorated.should_show_reminder_button? && authorized?(:scheduled_call_reminder, resource)
                   case resource.contactable_parents.count
                   when 1
                     a href: scheduled_call_reminder_admin_child_support_path(resource, parent_id: resource.contactable_parents.first.id), target: '_blank',

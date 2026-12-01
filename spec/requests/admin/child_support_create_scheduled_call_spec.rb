@@ -114,9 +114,10 @@ RSpec.describe 'Admin child support - création de RDV par l’accompagnante', t
 
       before { sign_in reader }
 
-      it 'ne lui propose pas le bouton' do
+      it 'ne lui propose ni Créer un rdv ni Relancer' do
         get edit_path
         expect(response.body).not_to include('Créer un rdv')
+        expect(response.body).not_to include('Relancer')
       end
     end
   end
@@ -131,6 +132,13 @@ RSpec.describe 'Admin child support - création de RDV par l’accompagnante', t
         get action_path
         expect(response).to have_http_status(:redirect)
         expect(response.location).not_to include('create_scheduled_call')
+        expect(WebMock).not_to have_requested(:post, 'https://api.calendly.com/one_off_event_types')
+      end
+
+      it 'refuse la relance sans ouvrir le message ni appeler Calendly' do
+        get "/admin/child_supports/#{child_support.id}/scheduled_call_reminder?parent_id=#{parent.id}"
+        expect(response).to have_http_status(:redirect)
+        expect(response.location).not_to include('template=scheduled_call_reminder')
         expect(WebMock).not_to have_requested(:post, 'https://api.calendly.com/one_off_event_types')
       end
     end
