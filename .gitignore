@@ -64,3 +64,5 @@ SPEC.md
 
 .claude
 CONSTRAINTS.md
+
+bin/claude-review
