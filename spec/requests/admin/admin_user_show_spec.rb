@@ -8,7 +8,11 @@ RSpec.describe 'Admin — fiche d’un utilisateur', type: :request do
   let(:bintou) { FactoryBot.create(:admin_user, user_role: 'animator', name: 'Bintou Keita') }
 
   let(:labels_liste_blanche) do
-    ['Nom', 'Email', 'Rôle', 'Numéro aircall', 'Téléphone pour la double authentification', 'Double authentification']
+    ['Nom', 'Email', 'Rôle', 'Numéro aircall', 'URI utilisateur Calendly', 'Souhaits de positionnement',
+     'Plafond de destinataires par jour', 'Plafond de destinataires par heure',
+     'Téléphone pour la double authentification', 'Compte désactivé',
+     'Envoi d’un SMS auto aux familles en début de session', 'Peut exporter des données', 'Traite les tâches',
+     'Double authentification']
   end
   # Le téléphone de la double authentification n'apparaît que sur sa propre fiche.
   let(:labels_fiche_d_un_autre) { labels_liste_blanche - ['Téléphone pour la double authentification'] }
@@ -52,7 +56,7 @@ RSpec.describe 'Admin — fiche d’un utilisateur', type: :request do
       get "/admin/admin_users/#{awa.id}"
     end
 
-    it 'affiche exactement les six lignes de la liste blanche' do
+    it 'affiche exactement les lignes de la liste blanche' do
       expect(row_labels).to eq(labels_liste_blanche)
     end
 
