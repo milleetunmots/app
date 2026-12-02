@@ -227,6 +227,28 @@ RSpec.describe Child::HandleDuplicateService do
       end
     end
 
+    context "quand d'autres doublons sans parent 2 sont suivis dans deux cohortes attribuées" do
+      it 'traite quand même les doublons avec parent 2' do
+        child, duplicate = travel_to(Time.zone.local(2027, 5, 20, 10)) do
+          child, duplicate = create_child_and_duplicate_without_common_parent2
+          group = FactoryBot.create(:group, started_at: Date.new(2027, 5, 31), supporters_assigned_at: Time.zone.now)
+          other_group = FactoryBot.create(:group, started_at: Date.new(2027, 6, 7), supporters_assigned_at: Time.zone.now)
+          child.update!(group: group, group_status: 'active')
+          [group, other_group].each_with_index do |sacha_group, index|
+            FactoryBot.create(:child, first_name: 'Sacha', last_name: 'Durand', birthdate: Date.new(2027, 1, 12),
+                                      parent1: FactoryBot.create(:parent, phone_number: "075584000#{index}"),
+                                      group: sacha_group, group_status: 'active')
+          end
+          [child, duplicate]
+        end
+
+        travel_to(Time.zone.local(2027, 5, 23, 6)) { Child::HandleDuplicateService.new.call }
+
+        expect(duplicate.reload).to be_discarded
+        expect(child.reload.parent2).to eq(duplicate.parent2)
+      end
+    end
+
     context "quand la cohorte de l'enfant sans parent 2 n'est pas attribuée" do
       it "archive l'enfant de la cohorte et sa fiche, et garde le doublon avec sa propre fiche" do
         child, duplicate = travel_to(Time.zone.local(2027, 5, 20, 10)) do

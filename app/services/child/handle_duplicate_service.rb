@@ -178,9 +178,9 @@ class Child
 
     def handle_duplicated_children_with_parent2
       @duplicated_children_with_parent2.each do |_, children|
+        @children = children
         next if more_than_one_children_supported?
 
-        @children = children
         # Recupérer les cohortes
         @groups = children_groups
         @protected_groups = @groups.select { |group| protected_group?(group) }
