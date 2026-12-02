@@ -198,6 +198,18 @@
       min-width: 0
       flex: 1 1 0
 
+    // Trois cases sur une ligne étroite : marges réduites pour que « Année » tienne.
+    .date .select2-container.form-control
+      font-size: 14px
+      min-width: 0
+      flex: 1 1 0
+      margin: 0 4px
+      padding-left: 0
+      padding-right: 0
+
+      .select2-selection__rendered
+        padding: 0 18px 0 6px
+
   .form-group > label, .form-group legend, .form-group .col-form-label
     font-weight: 700
     color: $navy

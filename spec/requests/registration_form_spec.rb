@@ -436,6 +436,47 @@ RSpec.describe "Formulaire d'inscription", type: :request do
         expect(Child.count).to eq(0)
         expect(response.body).to include("Date de naissance doit être rempli(e)")
       end
+
+      it "met les trois listes de date en erreur quand le mois manque" do
+        travel_to Date.new(2026, 11, 12)
+        source = FactoryBot.create(:source, channel: "pmi", department: 93)
+
+        post "/inscription3", params: registration_params(source: source, birthdate_parts: { day: "14", month: "", year: "2026" })
+        page = Capybara.string(response.body)
+
+        expect(Child.count).to eq(0)
+        %w[3i 2i 1i].each do |part|
+          expect(page.find("#child_birthdate_#{part}")[:class]).to include("is-invalid")
+        end
+      end
+    end
+
+    context "avec une erreur sur un autre champ" do
+      it "garde la date choisie sans la mettre en erreur" do
+        travel_to Date.new(2026, 12, 2)
+        source = FactoryBot.create(:source, channel: "pmi", department: 93)
+        params = registration_params(source: source, birthdate: Date.new(2026, 3, 14))
+        params[:child][:parent1_attributes][:phone_number] = "0612"
+
+        post "/inscription3", params: params
+        page = Capybara.string(response.body)
+
+        expect(Child.count).to eq(0)
+        { "3i" => "14", "2i" => "3", "1i" => "2026" }.each do |part, value|
+          date_select = page.find("#child_birthdate_#{part}")
+          expect(date_select.value).to eq(value)
+          expect(date_select[:class]).not_to include("is-invalid")
+        end
+      end
+    end
+
+    it "rend les trois listes de date obligatoires pour le navigateur" do
+      get "/inscription3"
+      page = Capybara.string(response.body)
+
+      %w[3i 2i 1i].each do |part|
+        expect(page.find("#child_birthdate_#{part}")[:required]).to eq("required")
+      end
     end
   end
 
