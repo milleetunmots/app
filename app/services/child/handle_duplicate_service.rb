@@ -37,7 +37,9 @@ class Child
           # En attente avant le changement de fiche : le callback ne remplace l'accompagnante que pour un enfant actif
           attributes.merge!(child_support: first_child.child_support, group: nil, group_status: 'waiting')
         end
-        child.update(attributes)
+        child.assign_attributes(attributes)
+        contact_new_parents(child)
+        child.save
         # Les parents et la fiche peuvent être partagés avec un enfant protégé : on ne les archive que s'ils ne servent plus
         old_parents.uniq.each { |parent| parent.discard if parent.children.kept.empty? }
         old_child_support.discard if old_child_support && old_child_support.children.kept.empty?
@@ -142,6 +144,7 @@ class Child
       protected_group_children.select { |child| child.parent2.nil? }.each do |child|
         # Il n'y a qu'un seul enfant suivi normalement
         child.parent2 = parent2
+        contact_new_parents(child)
         child.save
       end
     end
@@ -273,7 +276,16 @@ class Child
       @child.parent1_id = @child_support.parent1.id
       @child.parent2_id = @child_support.parent2.id if @child_support.parent2
       @child.child_support_id = @child_support.id
+      contact_new_parents(@child)
       @child.save(validate: false)
+    end
+
+    # Un parent rattaché par l'algorithme est à contacter, sauf s'il a le numéro du parent 1
+    def contact_new_parents(child)
+      child.should_contact_parent1 = true if child.parent1_id_changed?
+      return unless child.parent2 && child.parent2_id_changed?
+
+      child.should_contact_parent2 = child.parent2.phone_number != child.parent1.phone_number
     end
 
     def join_siblings_group(child)
@@ -321,6 +333,7 @@ class Child
       end
       @child.parent1 = @first_parent
       @child.parent2 = @second_parent
+      contact_new_parents(@child)
       @child.save
     end
 

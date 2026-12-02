@@ -521,4 +521,73 @@ RSpec.describe Child::HandleDuplicateService do
       end
     end
   end
+
+  describe "statut « Contacter le parent » des parents rattachés par l'algorithme" do
+    let(:group) { FactoryBot.create(:group, expected_children_number: 0, supporters_assigned_at: Time.zone.now) }
+
+    def create_supported_child_and_duplicate_with_parent2(parent1_phone:, duplicate_parent2_phone:)
+      child = FactoryBot.create(:child, first_name: 'Léa', last_name: 'Martin', birthdate: Date.new(2026, 1, 10),
+                                        parent1: FactoryBot.create(:parent, phone_number: parent1_phone))
+      duplicate = FactoryBot.create(:child, first_name: 'Léa', last_name: 'Martin', birthdate: Date.new(2026, 1, 10),
+                                            parent1: FactoryBot.create(:parent, phone_number: '0755820000'),
+                                            parent2: FactoryBot.create(:parent, phone_number: duplicate_parent2_phone))
+      child.update!(group: group, group_status: 'active')
+      [child, duplicate]
+    end
+
+    context "quand l'enfant suivi reçoit le parent 2 de son doublon" do
+      it 'rend le parent 2 à contacter' do
+        child, duplicate = create_supported_child_and_duplicate_with_parent2(parent1_phone: '0755820000', duplicate_parent2_phone: '0755820001')
+
+        subject.call
+
+        expect(child.reload).to have_attributes(parent2_id: duplicate.parent2_id, should_contact_parent2: true)
+      end
+
+      it 'laisse « Ne pas contacter » le parent 1, qui ne change pas' do
+        child, = create_supported_child_and_duplicate_with_parent2(parent1_phone: '0755820000', duplicate_parent2_phone: '0755820001')
+        child.update!(should_contact_parent1: false)
+
+        subject.call
+
+        expect(child.reload).to have_attributes(should_contact_parent1: false, should_contact_parent2: true)
+      end
+
+      it 'laisse « Ne pas contacter » un parent 2 qui a le numéro du parent 1' do
+        child, duplicate = create_supported_child_and_duplicate_with_parent2(parent1_phone: '0755820001', duplicate_parent2_phone: '0755820001')
+
+        subject.call
+
+        expect(child.reload).to have_attributes(parent2_id: duplicate.parent2_id, should_contact_parent2: false)
+      end
+    end
+
+    context 'quand deux doublons sans parent 2 ont chacun un parent différent' do
+      it "rend les deux parents de l'enfant conservé à contacter" do
+        first_child = FactoryBot.create(:child, first_name: 'Léa', last_name: 'Martin', birthdate: Date.new(2026, 1, 10),
+                                                parent1: FactoryBot.create(:parent, phone_number: '0755820010'))
+        FactoryBot.create(:child, first_name: 'Léa', last_name: 'Martin', birthdate: Date.new(2026, 1, 10),
+                                  parent1: FactoryBot.create(:parent, phone_number: '0755820011'))
+
+        subject.call
+
+        expect(first_child.reload.parent2).to be_present
+        expect(first_child).to have_attributes(should_contact_parent1: true, should_contact_parent2: true)
+      end
+    end
+
+    context "quand un enfant en attente prend les parents d'un enfant suivi de la même famille" do
+      it 'rend ses nouveaux parents à contacter' do
+        supported_child = FactoryBot.create(:child, parent1: FactoryBot.create(:parent, phone_number: '0755820020'),
+                                                    parent2: FactoryBot.create(:parent, phone_number: '0755820021'))
+        supported_child.update!(group: group, group_status: 'active')
+        waiting_child = FactoryBot.create(:child, first_name: 'Autre', parent1: FactoryBot.create(:parent, phone_number: '0755820020'),
+                                                  parent2: FactoryBot.create(:parent, phone_number: '0755820021'))
+
+        subject.call
+
+        expect(waiting_child.reload).to have_attributes(parent2_id: supported_child.parent2_id, should_contact_parent1: true, should_contact_parent2: true)
+      end
+    end
+  end
 end
