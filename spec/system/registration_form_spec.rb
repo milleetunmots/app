@@ -24,5 +24,25 @@ RSpec.describe "Formulaire d'inscription", type: :system do
         expect(find("#child_birthdate_1i").value).to eq("")
       end
     end
+
+    it "propose les années des 30 derniers mois pour le premier et le deuxième enfant" do
+      travel_to Date.new(2026, 12, 2)
+
+      visit "/inscriptionmsa"
+
+      ["#child_birthdate_1i", "#child_siblings_0_birthdate_1i"].each do |select|
+        years = find(select, visible: :all).all("option", visible: :all).map(&:value).reject(&:empty?)
+        expect(years).to eq(%w[2024 2025 2026])
+      end
+    end
+
+    it "commence chaque liste par un libellé d'attente sans valeur" do
+      visit "/inscriptioncaf"
+
+      { "#child_birthdate_3i" => "Jour", "#child_birthdate_2i" => "Mois", "#child_birthdate_1i" => "Année" }.each do |select, label|
+        first_option = find(select).first("option")
+        expect([first_option.text, first_option.value]).to eq([label, ""])
+      end
+    end
   end
 end
