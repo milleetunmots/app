@@ -16,8 +16,7 @@ class Parent::SendBeforeFirstCallMessageService < Parent::SendBeforeCallsMessage
       end
 
     create_one_off_event_types(child_supports_with_correct_supporters, 0)
-    assign_calendly_invitation_channel(child_supports_with_correct_supporters)
-    send_ab_tested_call_message(group, child_supports_with_correct_supporters, WARNING_MESSAGES, 0)
+    send_before_calls_message(group, child_supports_with_correct_supporters, WARNING_MESSAGES, 0, rcs_invitation_media_id(0))
   end
 
 end

@@ -2,9 +2,6 @@ require 'rails_helper'
 
 RSpec.describe Parent::SendBeforeCallsMessageService do
 
-  let(:rcs_tag) { ChildSupport::AssignCalendlyInvitationChannelService::RCS_TAG }
-  let(:sms_tag) { ChildSupport::AssignCalendlyInvitationChannelService::SMS_TAG }
-
   describe '#rcs_invitation_media_id (private)' do
     before do
       ENV['RCS_CALL0_MEDIA_ID'] = 'media-call0'
@@ -59,75 +56,6 @@ RSpec.describe Parent::SendBeforeCallsMessageService do
     end
   end
 
-  describe '#send_ab_tested_call_message (private)' do
-    let!(:group) { FactoryBot.create(:group, expected_children_number: 0) }
-    let!(:supporter) { FactoryBot.create(:admin_user) }
-
-    let!(:sms_child_support) do
-      child = FactoryBot.create(:child, group: group, group_status: 'active')
-      cs = child.child_support
-      cs.update!(supporter: supporter)
-      cs.tag_list.add(sms_tag)
-      cs.save!
-      cs
-    end
-
-    let!(:rcs_child_support) do
-      child = FactoryBot.create(:child, group: group, group_status: 'active')
-      cs = child.child_support
-      cs.update!(supporter: supporter)
-      cs.tag_list.add(rcs_tag)
-      cs.save!
-      cs
-    end
-
-    let(:scope) { ChildSupport.where(id: [sms_child_support, rcs_child_support]) }
-    let(:service) { described_class.new }
-    let(:message) { 'hello {PRENOM_ENFANT}' }
-
-    before do
-      ENV['RCS_CALL1_WITH_PREVIOUS_CALL_OK_OR_UNFINISHED_MEDIA_ID'] = 'media-with'
-      ENV['RCS_CALL1_WITHOUT_PREVIOUS_CALL_OK_OR_UNFINISHED_MEDIA_ID'] = 'media-without'
-
-      stub = instance_double(ProgramMessageService, errors: [])
-      allow(stub).to receive(:call).and_return(stub)
-      allow(ProgramMessageService).to receive(:new).and_return(stub)
-    end
-
-    after do
-      ENV.delete('RCS_CALL1_WITH_PREVIOUS_CALL_OK_OR_UNFINISHED_MEDIA_ID')
-      ENV.delete('RCS_CALL1_WITHOUT_PREVIOUS_CALL_OK_OR_UNFINISHED_MEDIA_ID')
-    end
-
-    it 'passes the WITH media_id to the RCS batch when with_previous_call_ok_or_unfinished is true' do
-      service.send(:send_ab_tested_call_message, group, scope, message, 1, with_previous_call_ok_or_unfinished: true)
-
-      expect(ProgramMessageService).to have_received(:new).with(anything, anything, anything, message, 'media-with')
-    end
-
-    it 'passes the WITHOUT media_id to the RCS batch when with_previous_call_ok_or_unfinished is false' do
-      service.send(:send_ab_tested_call_message, group, scope, message, 1, with_previous_call_ok_or_unfinished: false)
-
-      expect(ProgramMessageService).to have_received(:new).with(anything, anything, anything, message, 'media-without')
-    end
-
-    it 'sends the SMS batch without any rcs_media_id (nil)' do
-      service.send(:send_ab_tested_call_message, group, scope, message, 1, with_previous_call_ok_or_unfinished: true)
-
-      expect(ProgramMessageService).to have_received(:new).with(anything, anything, anything, message, nil)
-    end
-
-    it 'splits recipients by tag: SMS-tagged go to the SMS batch, RCS-tagged go to the RCS batch' do
-      service.send(:send_ab_tested_call_message, group, scope, message, 1, with_previous_call_ok_or_unfinished: true)
-
-      sms_parent_ids = %W[parent.#{sms_child_support.parent1.id}]
-      rcs_parent_ids = %W[parent.#{rcs_child_support.parent1.id}]
-
-      expect(ProgramMessageService).to have_received(:new).with(anything, anything, sms_parent_ids, message, nil)
-      expect(ProgramMessageService).to have_received(:new).with(anything, anything, rcs_parent_ids, message, 'media-with')
-    end
-  end
-
   describe '#call' do
     it "n'expose plus d'entrée #call : le flux ne passe que par handle_group_message" do
       expect(described_class.new).not_to respond_to(:call)
@@ -155,19 +83,19 @@ RSpec.describe Parent::SendBeforeCallsMessageService do
       FactoryBot.create(:admin_user, email: supporter_email, can_send_automatic_sms: true, calendly_user_uri: 'https://calendly.com/awa')
     end
 
-    def build_cs(call0_status:, tag:)
+    def build_cs(call0_status:, tags: [])
       child = FactoryBot.create(:child, group: group, group_status: 'active')
       cs = child.child_support
       cs.update!(supporter: supporter, call0_status: call0_status)
-      cs.tag_list.add(tag)
+      cs.tag_list.add(tags)
       cs.save!
       cs
     end
 
-    let!(:ok_sms) { build_cs(call0_status: ok, tag: sms_tag) }
-    let!(:ok_rcs) { build_cs(call0_status: ok, tag: rcs_tag) }
-    let!(:ko_sms) { build_cs(call0_status: ko, tag: sms_tag) }
-    let!(:ko_rcs) { build_cs(call0_status: ko, tag: rcs_tag) }
+    let!(:ok_cs) { build_cs(call0_status: ok) }
+    let!(:ok_former_sms_cs) { build_cs(call0_status: ok, tags: ['ab_testing_calendly_invite_sms']) }
+    let!(:ko_cs) { build_cs(call0_status: ko) }
+    let!(:ko_former_sms_cs) { build_cs(call0_status: ko, tags: ['ab_testing_calendly_invite_sms']) }
 
     let(:message_service_stub) do
       stub = instance_double(ProgramMessageService, errors: [])
@@ -193,58 +121,56 @@ RSpec.describe Parent::SendBeforeCallsMessageService do
       allow(Rollbar).to receive(:error)
     end
 
-    it "envoie, sans dépendre d'une liste bêta, deux lots (SMS sans media, RCS avec le media WITH) quand les appels précédents sont OK" do
+    it 'envoie en RCS avec le media WITH, à toutes les familles, quand les appels précédents sont OK' do
       described_class.new(date: date).handle_group_message(group, 1)
 
       expect(ProgramMessageService).to have_received(:new).with(
         anything,
         anything,
-        %W[parent.#{ok_sms.parent1.id}],
-        described_class::PREVIOUS_CALLS_OK_OR_UNFINISHED_WARNING_MESSAGES[0],
-        nil
-      )
-      expect(ProgramMessageService).to have_received(:new).with(
-        anything,
-        anything,
-        %W[parent.#{ok_rcs.parent1.id}],
+        contain_exactly("parent.#{ok_cs.parent1.id}", "parent.#{ok_former_sms_cs.parent1.id}"),
         described_class::PREVIOUS_CALLS_OK_OR_UNFINISHED_WARNING_MESSAGES[0],
         'media-with'
       )
     end
 
-    it 'envoie deux lots (SMS sans media, RCS avec le media WITHOUT) quand au moins un appel précédent est KO' do
+    it 'envoie en RCS avec le media WITHOUT, à toutes les familles, quand au moins un appel précédent est KO' do
       described_class.new(date: date).handle_group_message(group, 1)
 
       expect(ProgramMessageService).to have_received(:new).with(
         anything,
         anything,
-        %W[parent.#{ko_sms.parent1.id}],
-        described_class::AT_LEAST_ONE_CALL_NOT_OK_AND_NOT_UNFINISHED_WARNING_MESSAGES[0],
-        nil
-      )
-      expect(ProgramMessageService).to have_received(:new).with(
-        anything,
-        anything,
-        %W[parent.#{ko_rcs.parent1.id}],
+        contain_exactly("parent.#{ko_cs.parent1.id}", "parent.#{ko_former_sms_cs.parent1.id}"),
         described_class::AT_LEAST_ONE_CALL_NOT_OK_AND_NOT_UNFINISHED_WARNING_MESSAGES[0],
         'media-without'
       )
     end
 
+    it "n'envoie plus de lot SMS sans media RCS" do
+      described_class.new(date: date).handle_group_message(group, 1)
+
+      expect(ProgramMessageService).not_to have_received(:new).with(anything, anything, anything, anything, nil)
+    end
+
+    it "n'ajoute plus de tag d'A/B test aux fiches de suivi" do
+      described_class.new(date: date).handle_group_message(group, 1)
+
+      expect(ok_cs.reload.tag_list).not_to include('ab_testing_calendly_invite_rcs', 'ab_testing_calendly_invite_sms')
+    end
+
     it 'crée un lien Calendly à usage unique pour chaque fiche de suivi' do
       described_class.new(date: date).handle_group_message(group, 1)
 
-      [ok_sms, ok_rcs, ko_sms, ko_rcs].map(&:id).each do |id|
+      [ok_cs, ok_former_sms_cs, ko_cs, ko_former_sms_cs].map(&:id).each do |id|
         expect(Calendly::CreateOneOffEventTypeService).to have_received(:new).with(
           child_support: have_attributes(id: id), call_session: 1
         )
       end
     end
 
-    it "n'envoie aucun message sans lien : 4 appels à ProgramMessageService (2 lots SMS et 2 lots RCS)" do
+    it 'envoie un seul lot par cas : 2 appels à ProgramMessageService' do
       described_class.new(date: date).handle_group_message(group, 1)
 
-      expect(ProgramMessageService).to have_received(:new).exactly(4).times
+      expect(ProgramMessageService).to have_received(:new).exactly(2).times
     end
 
     it "ne dépend pas de BETA_TEST_CALLERS_EMAIL : une liste contenant d'autres e-mails donne le même résultat" do
@@ -252,7 +178,7 @@ RSpec.describe Parent::SendBeforeCallsMessageService do
 
       described_class.new(date: date).handle_group_message(group, 1)
 
-      expect(ProgramMessageService).to have_received(:new).exactly(4).times
+      expect(ProgramMessageService).to have_received(:new).exactly(2).times
     end
   end
 end

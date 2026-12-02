@@ -81,18 +81,20 @@ class Parent::SendBeforeCallsMessageService
     child_supports_with_previous_calls_ok_or_unfinished =
       child_supports_with_correct_supporters.previous_calls_ok_or_unfinished_before(call_index)
     create_one_off_event_types(child_supports_with_previous_calls_ok_or_unfinished, call_index)
-    assign_calendly_invitation_channel(child_supports_with_previous_calls_ok_or_unfinished)
-    send_ab_tested_call_message(group, child_supports_with_previous_calls_ok_or_unfinished, PREVIOUS_CALLS_OK_OR_UNFINISHED_WARNING_MESSAGES[call_index - 1], call_index, with_previous_call_ok_or_unfinished: true)
+    send_before_calls_message(group,
+                              child_supports_with_previous_calls_ok_or_unfinished,
+                              PREVIOUS_CALLS_OK_OR_UNFINISHED_WARNING_MESSAGES[call_index - 1],
+                              call_index,
+                              rcs_invitation_media_id(call_index, with_previous_call_ok_or_unfinished: true))
 
     child_support_with_at_least_one_call_not_ok_and_not_unfinished =
       child_supports_with_correct_supporters.at_least_one_call_not_ok_and_not_unfinished(call_index)
     create_one_off_event_types(child_support_with_at_least_one_call_not_ok_and_not_unfinished, call_index)
-    assign_calendly_invitation_channel(child_support_with_at_least_one_call_not_ok_and_not_unfinished)
-    send_ab_tested_call_message(group,
-                                child_support_with_at_least_one_call_not_ok_and_not_unfinished,
-                                AT_LEAST_ONE_CALL_NOT_OK_AND_NOT_UNFINISHED_WARNING_MESSAGES[call_index - 1],
-                                call_index,
-                                with_previous_call_ok_or_unfinished: false)
+    send_before_calls_message(group,
+                              child_support_with_at_least_one_call_not_ok_and_not_unfinished,
+                              AT_LEAST_ONE_CALL_NOT_OK_AND_NOT_UNFINISHED_WARNING_MESSAGES[call_index - 1],
+                              call_index,
+                              rcs_invitation_media_id(call_index, with_previous_call_ok_or_unfinished: false))
   end
 
   private
@@ -165,18 +167,6 @@ class Parent::SendBeforeCallsMessageService
         error: message_service.errors.uniq
       }
     end
-  end
-
-  def assign_calendly_invitation_channel(child_supports)
-    assignment = ChildSupport::AssignCalendlyInvitationChannelService.new(child_supports).call
-    @errors.concat(assignment.errors) if assignment.errors.any?
-  end
-
-  def send_ab_tested_call_message(group, child_supports, message, call_index, with_previous_call_ok_or_unfinished: true)
-    sms_child_supports = child_supports.tagged_with(ChildSupport::AssignCalendlyInvitationChannelService::SMS_TAG)
-    rcs_child_supports = child_supports.tagged_with(ChildSupport::AssignCalendlyInvitationChannelService::RCS_TAG)
-    send_before_calls_message(group, sms_child_supports, message, call_index)
-    send_before_calls_message(group, rcs_child_supports, message, call_index, rcs_invitation_media_id(call_index, with_previous_call_ok_or_unfinished: with_previous_call_ok_or_unfinished))
   end
 
   def rcs_invitation_media_id(call_index, with_previous_call_ok_or_unfinished: true)
