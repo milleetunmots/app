@@ -1,4 +1,4 @@
-# One-shot : modèles texte créés depuis une copie locale de la base, à rattacher aux trios de staging et de production.
+# One-shot, import exécuté en production le 03/12/2026 : modèles texte créés depuis une copie locale de la base, rattachés aux trios de staging et de production.
 require 'csv'
 
 namespace :rcs do

@@ -1,4 +1,4 @@
-# One-shot, à exécuter en production juste après le déploiement de supporters_assigned_at
+# One-shot, exécutée en production le 03/12/2026, juste après le déploiement de supporters_assigned_at
 namespace :groups do
   desc "Pose la date d'attribution sur les cohortes déjà démarrées ou déjà réparties qui n'en ont pas"
   task set_supporters_assigned_at: :environment do
