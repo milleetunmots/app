@@ -17,7 +17,7 @@ RSpec.describe Typeform::UpdateAddressService do
 
   let(:typeform_city_name) { Faker::Address.city_name }
   let(:typeform_postal_code) { Faker::Address.postcode }
-  let(:typeform_address) { Faker::Address.street_address }
+  let(:typeform_address) { '17 route Léo Hamon' }
   let(:typeform_address_supplement) { Faker::Address.secondary_address }
   let(:typeform_address_letterbox_name) { Faker::Lorem.word }
 
