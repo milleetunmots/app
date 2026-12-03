@@ -97,6 +97,24 @@ RSpec.describe ProgramAutomaticMessageService do
       expect(sent_value('RDV_CALENDLY_SCHEDULED_AT_HOUR')).to eq('10:00')
     end
 
+    it "programme le message quand seul le dernier RDV à venir n'a pas de lien d'annulation" do
+      FactoryBot.create(:scheduled_call, parent: parent, child_support: parent.current_child.child_support, scheduled_at: Time.zone.parse('2027-03-10 14:30'), cancel_url: nil)
+
+      service = program_with('Pour annuler : {RDV_CALENDLY_CANCEL_URL}', { 'RDV_CALENDLY_CANCEL_URL' => 'https://calendly.com/cancellations/rdv-pris' })
+
+      expect(service.errors).to be_empty
+      expect(sent_value('RDV_CALENDLY_CANCEL_URL')).to eq('https://calendly.com/cancellations/rdv-pris')
+    end
+
+    it "signale le lien d'annulation manquant quand la valeur fournie est vide" do
+      FactoryBot.create(:scheduled_call, parent: parent, child_support: parent.current_child.child_support, scheduled_at: Time.zone.parse('2027-03-10 14:30'))
+
+      service = program_with('Pour annuler : {RDV_CALENDLY_CANCEL_URL}', { 'RDV_CALENDLY_CANCEL_URL' => '' })
+
+      expect(service.errors).to include("Le parent #{parent.id} ne dispose pas d'un lien d'annulation de rdv")
+      expect(sent_value('RDV_CALENDLY_CANCEL_URL')).to be_nil
+    end
+
     it "garde l'adresse fournie sur plusieurs lignes" do
       program_with("Votre adresse :\n{PARENT_ADDRESS}", { 'PARENT_ADDRESS' => "3 rue des Lilas\n75011 Paris" })
 
