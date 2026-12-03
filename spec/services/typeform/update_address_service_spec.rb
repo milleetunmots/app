@@ -142,6 +142,17 @@ RSpec.describe Typeform::UpdateAddressService do
         expect(parent.book_delivery_organisation_name).to be_nil
         expect(parent.book_delivery_location).to eq 'home'
       end
+
+      it "met à jour l'adresse des deux parents quand le parent 2 répond avec son jeton" do
+        second_parent = FactoryBot.create(:parent, address: parent.address, postal_code: parent.postal_code, city_name: parent.city_name)
+        child.update!(parent2: second_parent)
+        responses = form_responses_with_answers.deep_merge(hidden: { st: second_parent.security_token })
+
+        Typeform::UpdateAddressService.new(responses).call
+
+        expect(second_parent.reload.address).to eq(typeform_address)
+        expect(parent.reload.address).to eq(typeform_address)
+      end
     end
 
     context "with UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID" do

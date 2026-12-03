@@ -40,6 +40,10 @@ RSpec.describe RedirectionController, type: :request do
         .to eq('https://exemple.fr/page?x=caf%C3%A9%20et%20th%C3%A9')
     end
 
+    it "renvoie une url ordinaire telle quelle" do
+      expect(redirect_location_for('https://www.youtube.com/watch?v=abc123')).to eq('https://www.youtube.com/watch?v=abc123')
+    end
+
     it "conserve l'ancre" do
       expect(redirect_location_for('https://exemple.fr/page?x=1#section')).to eq('https://exemple.fr/page?x=1#section')
     end
@@ -56,8 +60,26 @@ RSpec.describe RedirectionController, type: :request do
       end
     end
 
+    context "avec une url form.typeform.com" do
+      it "redirige avec le jeton du parent et compte la visite" do
+        location = redirect_location_for('https://form.typeform.com/to/D8uWC8yF')
+
+        expect(location).to eq("https://form.typeform.com/to/D8uWC8yF#st=#{@redirection_url.parent.security_token}")
+        expect(@redirection_url.redirection_url_visits.count).to eq(1)
+      end
+
+      it "redirige une personne connectée à l'admin avec le jeton du parent sans compter la visite" do
+        sign_in FactoryBot.create(:admin_user)
+
+        location = redirect_location_for('https://form.typeform.com/to/D8uWC8yF')
+
+        expect(location).to eq("https://form.typeform.com/to/D8uWC8yF#st=#{@redirection_url.parent.security_token}")
+        expect(@redirection_url.redirection_url_visits.count).to eq(0)
+      end
+    end
+
     context "avec une url Typeform" do
-      let(:typeform_fields) { "child_support_id=#{child_support_id}&parent_id=#{@redirection_url.parent_id}" }
+      let(:typeform_fields) { "child_support_id=#{child_support_id}&parent_id=#{@redirection_url.parent_id}&st=#{@redirection_url.parent.security_token}" }
 
       it "ajoute les champs cachés en ancre" do
         expect(redirect_location_for('https://wr1q9w7z4ro.typeform.com/to/abc'))
