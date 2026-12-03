@@ -1,23 +1,23 @@
 bundle_id,key,bundle_name,message_index,rcs_media_id
 555,,ModuleLectureinteractive-semaine1,1,1239519
 555,,ModuleLectureinteractive-semaine1,3,1239520
-556,,ModuleLectureinteractive-semaine2,1,1240087
+556,,ModuleLectureinteractive-semaine2,1,1246602
 556,,ModuleLectureinteractive-semaine2,3,1240088
-557,,ModuleLectureinteractive-semaine3,2,1240109
+557,,ModuleLectureinteractive-semaine3,2,1246604
 557,,ModuleLectureinteractive-semaine3,3,1240110
 558,,ModuleLectureinteractive-semaine4,1,1239517
-558,,ModuleLectureinteractive-semaine4,2,1239518
+558,,ModuleLectureinteractive-semaine4,2,1246591
 559,,ModuleLectureinteractive-semaine5,1,1239663
 559,,ModuleLectureinteractive-semaine5,2,1239664
 559,,ModuleLectureinteractive-semaine5,3,1239665
 560,,ModuleLectureinteractive-semaine1,1,1239741
 560,,ModuleLectureinteractive-semaine1,3,1239742
-561,,ModuleLectureinteractive-semaine2,1,1239898
+561,,ModuleLectureinteractive-semaine2,1,1246594
 561,,ModuleLectureinteractive-semaine2,3,1239899
-562,,ModuleLectureinteractive-semaine3,2,1239900
+562,,ModuleLectureinteractive-semaine3,2,1246595
 562,,ModuleLectureinteractive-semaine3,3,1239901
 563,,ModuleLectureinteractive-semaine4,1,1239514
-563,,ModuleLectureinteractive-semaine4,2,1239515
+563,,ModuleLectureinteractive-semaine4,2,1246592
 563,,ModuleLectureinteractive-semaine4,3,1239516
 564,,ModuleLectureinteractive-semaine5,1,1239904
 564,,ModuleLectureinteractive-semaine5,2,1239905
@@ -64,10 +64,10 @@ bundle_id,key,bundle_name,message_index,rcs_media_id
 670,,ModuleLectureinteractive1-semaine1,1,1239770
 672,,ModuleLectureinteractive1-semaine2,3,1239780
 674,,ModuleLectureinteractive1-semaine3,1,1239892
-674,,ModuleLectureinteractive1-semaine3,2,1239893
+674,,ModuleLectureinteractive1-semaine3,2,1246601
 674,,ModuleLectureinteractive1-semaine3,3,1239894
 675,,ModuleLectureinteractive1-semaine4,1,1239674
-675,,ModuleLectureinteractive1-semaine4,2,1239675
+675,,ModuleLectureinteractive1-semaine4,2,1246593
 675,,ModuleLectureinteractive1-semaine4,3,1239676
 676,,ModuleLectureinteractive1-semaine5,1,1239660
 676,,ModuleLectureinteractive1-semaine5,2,1239661
@@ -171,7 +171,7 @@ bundle_id,key,bundle_name,message_index,rcs_media_id
 1002,,ModuleLecture-niveau1-semaine2/5,1,1239598
 1002,,ModuleLecture-niveau1-semaine2/5,3,1239599
 1003,,ModuleLecture-niveau1-semaine3/5,1,1240048
-1003,,ModuleLecture-niveau1-semaine3/5,2,1240049
+1003,,ModuleLecture-niveau1-semaine3/5,2,1246603
 1004,,ModuleLecture-niveau1-semaine4/5,1,1239920
 1004,,ModuleLecture-niveau1-semaine4/5,3,1239921
 1005,,ModuleLecture-niveau1-semaine5/5,1,1240054
@@ -563,18 +563,18 @@ bundle_id,key,bundle_name,message_index,rcs_media_id
 1540,,ModuleComprendreSaColère-semaine5,1,1239887
 1540,,ModuleComprendreSaColère-semaine5,2,1239888
 1540,,ModuleComprendreSaColère-semaine5,3,1239889
-1685,annonce_arret_deux_ko,Annonce d'arrêt (2 KO),1,1240125
-1686,annonce_arret_deux_ko_fratrie,Annonce d'arrêt (2 KO) — fratrie,1,1239993
+1685,annonce_arret_deux_ko,Annonce d'arrêt (2 KO),1,1246605
+1686,annonce_arret_deux_ko_fratrie,Annonce d'arrêt (2 KO) — fratrie,1,1246598
 1687,apres_premier_ko_appel0,Après 1er KO · Appel 0,1,1239994
 1688,apres_premier_ko_appel1,Après 1er KO · Appel 1,1,1240124
 1689,apres_premier_ko_appel2,Après 1er KO · Appel 2,1,1239990
-1690,arret_accompagnement,Arrêt · Famille pose problème / Inscrite sans accord / Ne veut pas du programme / Pratiques très avancées,1,1239991
+1690,arret_accompagnement,Arrêt · Famille pose problème / Inscrite sans accord / Ne veut pas du programme / Pratiques très avancées,1,1246597
 1691,arret_barriere_langue,Arrêt · Pas assez francophone,1,1239992
 1692,arret_professionnel_sante,Arrêt · Professionnel·le de santé qui teste,1,1239995
 1693,bienvenue,Bienvenue (hors période d'été),1,1239996
 1694,bienvenue_ete,Bienvenue (période d'été),1,1239997
 1695,confirmation_rdv,Confirmation de RDV,1,1239998
-1696,verification_adresse_pnd,Demande de vérification d'adresse (PND),1,1239999
+1696,verification_adresse_pnd,Demande de vérification d'adresse (PND),1,1246596
 1697,demarrage_tardif,Démarrage tardif,1,1240000
 1698,eval_fin_accompagnement,"Fin d'accompagnement, étude eval",1,1240001
 1699,fin_programme,Fin du programme,1,1240002
@@ -598,5 +598,5 @@ bundle_id,key,bundle_name,message_index,rcs_media_id
 1717,relance_derniere_chance,Relance de dernière chance,1,1240016
 1718,relance_choix_theme,Relance du choix de thème,1,1240017
 1719,repechage_annulation_rdv,Repêchage après annulation de RDV,1,1240018
-1720,verification_adresse,Vérification de l'adresse,1,1240019
-1721,verification_adresse_livre_partenaire,Vérification de l'adresse pour le livre offert par un partenaire,1,1240020
+1720,verification_adresse,Vérification de l'adresse,1,1246599
+1721,verification_adresse_livre_partenaire,Vérification de l'adresse pour le livre offert par un partenaire,1,1246600
