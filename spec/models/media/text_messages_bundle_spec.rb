@@ -126,6 +126,51 @@ RSpec.describe Media::TextMessagesBundle, type: :model do
     end
   end
 
+  describe 'repli SMS refusé par Spot-Hit au-delà de 459 caractères' do
+    def with_rcs_single_text
+      allow(ENV).to receive(:[]).and_call_original
+      allow(ENV).to receive(:[]).with('RCS_SINGLE_TEXT_ENABLED').and_return('true')
+    end
+
+    it 'envoie en SMS, sans modèle, un texte long dont le repli dépasse 459 caractères' do
+      with_rcs_single_text
+      bundle = FactoryBot.build(:media_text_messages_bundle, body1: 'a' * 460, rcs_media1_id: 1_246_605)
+
+      expect(bundle.rcs_media_id_to_send(1)).to be_nil
+      expect(bundle.message_type(1)).to eq('sms')
+      expect(bundle.rcs_text_template_missing?(1)).to be(false)
+    end
+
+    it 'garde le modèle texte jusqu\'à 459 caractères' do
+      with_rcs_single_text
+      bundle = FactoryBot.build(:media_text_messages_bundle, body1: 'a' * 459, rcs_media1_id: 1_246_605)
+
+      expect(bundle.rcs_media_id_to_send(1)).to eq(1_246_605)
+      expect(bundle.message_type(1)).to eq('single texte')
+    end
+
+    it 'compte double les accolades des variables, comme Spot-Hit' do
+      with_rcs_single_text
+      bundle = FactoryBot.build(:media_text_messages_bundle, body1: "#{'a' * 452} {URL}", rcs_media1_id: 1_246_605)
+
+      expect(bundle.rcs_media_id_to_send(1)).to be_nil
+    end
+
+    it "compte le lien ajouté en fin de message quand le texte n'a pas de variable {URL}" do
+      with_rcs_single_text
+      bundle = FactoryBot.build(:media_text_messages_bundle, body1: 'a' * 452, link1: FactoryBot.create(:media_video), rcs_media1_id: 1_246_605)
+
+      expect(bundle.rcs_media_id_to_send(1)).to be_nil
+    end
+
+    it "envoie en SMS, sans l'image, un message avec image dont le repli dépasse 459 caractères" do
+      bundle = FactoryBot.build(:media_text_messages_bundle, body1: 'a' * 460, image1: FactoryBot.create(:media_image), rcs_media1_id: 1_117_336)
+
+      expect(bundle.rcs_media_id_to_send(1)).to be_nil
+      expect(bundle.message_type(1)).to eq('sms')
+    end
+  end
+
   describe '#redirection_target_id' do
     it 'renvoie la cible de redirection du lien du message, la même à chaque appel' do
       video = FactoryBot.create(:media_video)

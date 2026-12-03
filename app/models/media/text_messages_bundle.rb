@@ -68,6 +68,9 @@ class Media::TextMessagesBundle < Medium
   # SpotHit compte en octets UTF-8 (un accent = 2 octets, € = 3, etc.),
   # d'où le seuil exprimé en bytesize.
   MESSAGE_TYPE_MAX_BYTESIZE = 160
+  # Spot-Hit refuse une campagne RCS dont le repli SMS dépasse 3 SMS, compté avant le remplacement des variables.
+  SMS_FALLBACK_MAX_LENGTH = 459
+  GSM_EXTENDED_CHARACTERS = ['^', '{', '}', '\\', '[', '~', ']', '|', '€'].freeze
 
   def draft
     update_attribute :type, 'Media::TextMessagesBundleDraft'
@@ -78,6 +81,7 @@ class Media::TextMessagesBundle < Medium
   # - 'basic'  : pas d'image et message envoyé ≤ 160 octets (RCS basic) ;
   # - 'single texte' ou 'sms' : texte long sans image, selon RCS_SINGLE_TEXT_ENABLED.
   def message_type(index)
+    return 'sms' if sms_fallback_too_long?(index)
     return 'single' if public_send("image#{index}_id").present?
     return 'basic' unless long_message?(index)
 
@@ -127,6 +131,7 @@ class Media::TextMessagesBundle < Medium
   end
 
   def rcs_media_id_to_send(index)
+    return if sms_fallback_too_long?(index)
     return public_send("rcs_media#{index}_id") if public_send("image#{index}_id").present?
     return unless self.class.rcs_single_text_enabled? && long_message?(index)
 
@@ -141,7 +146,7 @@ class Media::TextMessagesBundle < Medium
   end
 
   def rcs_text_template_missing?(index)
-    rcs_media_id_to_send(index).nil? && self.class.rcs_single_text_enabled? && long_message?(index)
+    rcs_media_id_to_send(index).nil? && self.class.rcs_single_text_enabled? && long_message?(index) && !sms_fallback_too_long?(index)
   end
 
   def self.single_message
@@ -189,10 +194,19 @@ class Media::TextMessagesBundle < Medium
     text.to_s.gsub("\r\n", "\n").strip == other_text.to_s.gsub("\r\n", "\n").strip
   end
 
-  # ProgramMessageService ajoute ' {URL}' au message avant de mesurer sa taille.
   def long_message?(index)
+    sent_text(index).bytesize > MESSAGE_TYPE_MAX_BYTESIZE
+  end
+
+  def sms_fallback_too_long?(index)
+    text = sent_text(index)
+    text.length + text.each_char.count { |character| GSM_EXTENDED_CHARACTERS.include?(character) } > SMS_FALLBACK_MAX_LENGTH
+  end
+
+  # ProgramMessageService ajoute ' {URL}' au message avant de mesurer sa taille.
+  def sent_text(index)
     body = public_send("body#{index}").to_s
-    body += ' {URL}' if public_send("link#{index}_id").present? && body.exclude?('{URL}')
-    body.bytesize > MESSAGE_TYPE_MAX_BYTESIZE
+    link_id = public_send("link#{index}_id")
+    link_id.present? && body.exclude?('{URL}') ? "#{body} {URL}" : body
   end
 end
