@@ -4,6 +4,24 @@ require 'csv'
 namespace :rcs do
   default_path = Rails.root.join('lib/tasks/data/rcs_template_ids.csv').to_s
   headers = %w[bundle_id key bundle_name message_index rcs_media_id]
+  reading_chatbot_url = 'https://wr1q9w7z4ro.typeform.com/to/hTGg3duy'
+  raw_reading_chatbot_link = %r{https://form\.typeform\.com/to/hTGg3duy(#\S*)?}
+
+  rewrite_reading_chatbot_links = -> do
+    reading_chatbot = nil
+    rewritten = 0
+    Media::TextMessagesBundle.kept.where('CONCAT(body1, body2, body3) LIKE ?', '%form.typeform.com/to/hTGg3duy%').find_each do |bundle|
+      (1..3).each do |index|
+        body = bundle.public_send("body#{index}")
+        next if bundle.public_send("image#{index}_id").present? || !body.to_s.match?(raw_reading_chatbot_link)
+
+        reading_chatbot ||= Medium.kept.find_by(url: reading_chatbot_url) || Media::Form.create!(name: 'BT7 - Chatbot Lecture', url: reading_chatbot_url)
+        bundle.update!("body#{index}" => body.gsub(raw_reading_chatbot_link, '{URL}'), "link#{index}" => reading_chatbot)
+        rewritten += 1
+      end
+    end
+    puts "Module messages rewritten with {URL}: #{rewritten}"
+  end
 
   desc 'Export the text template id of every kept text bundle message to a CSV file'
   task :export_template_ids, [:path] => :environment do |_task, args|
@@ -23,6 +41,7 @@ namespace :rcs do
 
   desc 'Attach exported text template ids to the matching text bundle messages that have no template yet'
   task :import_template_ids, [:path] => :environment do |_task, args|
+    rewrite_reading_chatbot_links.call
     imported = 0
     skipped = []
 

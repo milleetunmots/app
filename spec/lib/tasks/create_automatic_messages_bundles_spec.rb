@@ -11,6 +11,15 @@ RSpec.describe 'text_messages_bundles:create_automatic_messages' do
 
   before { task.reenable }
 
+  around do |example|
+    address_form_ids = { 'UPDATING_ADDRESS_TYPEFORM_ID' => 'VpPCzGfD', 'UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID' => 'D8uWC8yF' }
+    previous = address_form_ids.keys.index_with { |name| ENV.fetch(name, nil) }
+    address_form_ids.each { |name, value| ENV[name] = value }
+    example.run
+  ensure
+    previous.each { |name, value| value.nil? ? ENV.delete(name) : ENV[name] = value }
+  end
+
   def end_of_support_page
     FactoryBot.create(
       :media_video,
@@ -70,7 +79,7 @@ RSpec.describe 'text_messages_bundles:create_automatic_messages' do
                     "Avec 1001mots, quand on n'arrive pas à échanger, l'accompagnement se termine pour que d'autres familles en profitent. " \
                     "Les livres et SMS vont donc s'arrêter bientôt.\nMerci d'avoir participé à ce programme. On vous souhaite de beaux " \
                     "moments avec {PRENOM_ENFANT} !\nEt si vous avez encore 1 minute, dites-nous ici ce que vous avez pensé de 1001mots : " \
-                    "https://form.typeform.com/to/fysdS3Sd#st=xxxxx\nL'équipe 1001mots"
+                    "{URL}\nL'équipe 1001mots"
     later_calls_warning = "Bonjour,\n{PRENOM_ACCOMPAGNANTE}, de l'association 1001mots, a essayé de vous appeler plusieurs fois, mais vous n'étiez " \
                           "pas disponible. C'est dommage, parce que c'est super important pour adapter nos astuces à votre famille. Elle vous " \
                           "rappellera dans %<delay>s.\nSi elle n'arrive pas à vous parler au téléphone, l'accompagnement s'arrêtera " \
@@ -89,7 +98,7 @@ RSpec.describe 'text_messages_bundles:create_automatic_messages' do
       'arret_accompagnement' =>
         "Bonjour, Votre accompagnement 1001mots s'arrête. Pour des raisons techniques, vous allez recevoir encore quelques SMS, " \
         "répondez STOP si vous voulez les arrêter.\nSi vous avez quelques minutes pour nous faire un retour sur 1001mots, ce serait " \
-        'très utile : https://form.typeform.com/to/oy3wjinA#st=xxxxx',
+        'très utile : {URL}',
       'arret_barriere_langue' =>
         '1001mots : Bonjour, votre accompagnement s’arrête. Nous sommes désolés de ne pas pouvoir vous accompagner dans votre ' \
         "langue...\nVoici une playlist Youtube de vidéos dans plein de langues, il y aura peut-être la vôtre : " \
@@ -108,8 +117,7 @@ RSpec.describe 'text_messages_bundles:create_automatic_messages' do
   it "crée les trios de la demande de vérification d'adresse (PND) et du numéro sans SMS avec le texte actuel de leur message" do
     expected_texts = {
       'verification_adresse_pnd' =>
-        "1001mots : Vous n'avez pas reçu votre dernier livre ? Vérifiez votre adresse sur ce lien : " \
-        "https://form.typeform.com/to/#{ENV.fetch('UPDATING_ADDRESS_TYPEFORM_ID', nil)}#st=xxxxx",
+        "1001mots : Vous n'avez pas reçu votre dernier livre ? Vérifiez votre adresse sur ce lien : {URL}",
       'numero_sans_sms' =>
         "1001mots: Ce numéro ne peut pas recevoir de SMS. Pour nous contacter, merci d'envoyer vos messages directement à " \
         '{PRENOM_ACCOMPAGNANTE} au {NUMERO_AIRCALL_ACCOMPAGNANTE}. Merci!'
@@ -142,8 +150,7 @@ RSpec.describe 'text_messages_bundles:create_automatic_messages' do
       'rappel_mission_deux_semaines' => format(call_goals_reminder, closing: 'À bientôt :)'),
       'verification_adresse' =>
         "1001mots : Bonjour, nous allons bientôt envoyer un livre pour {PRENOM_ENFANT}. Nous allons l'envoyer à l'adresse suivante : " \
-        "\n{PARENT_ADDRESS}\nSi l'adresse postale ou le nom sur la boîte aux lettres ne sont pas bons, merci de les modifier ici : " \
-        "https://form.typeform.com/to/#{ENV.fetch('UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID', nil)}#st=xxxxx"
+        "\n{PARENT_ADDRESS}\nSi l'adresse postale ou le nom sur la boîte aux lettres ne sont pas bons, merci de les modifier ici : {URL}"
     }
 
     task.invoke
@@ -206,5 +213,87 @@ RSpec.describe 'text_messages_bundles:create_automatic_messages' do
     expect { task.invoke }.to output(/Lien introuvable pour « Fin du programme »/).to_stdout
 
     expect(Media::TextMessagesBundle.find_by(key: 'fin_programme').link1_id).to be_nil
+  end
+
+  {
+    'annonce_arret_deux_ko' => 'fysdS3Sd',
+    'annonce_arret_deux_ko_fratrie' => 'fysdS3Sd',
+    'arret_accompagnement' => 'oy3wjinA',
+    'verification_adresse_pnd' => 'VpPCzGfD',
+    'verification_adresse' => 'D8uWC8yF',
+    'verification_adresse_livre_partenaire' => 'IDpRjIqI'
+  }.each do |key, form_id|
+    it "pose {URL} à la place de l'adresse du formulaire dans le trio #{key}, et le formulaire #{form_id} en lien" do
+      task.invoke
+
+      bundle = Media::TextMessagesBundle.find_by(key: key)
+      expect(bundle.body1).to include('{URL}')
+      expect(bundle.body1).not_to include('typeform.com')
+      expect(bundle.link1.url).to eq("https://form.typeform.com/to/#{form_id}")
+    end
+  end
+
+  it "crée un seul formulaire pour les deux annonces d'arrêt" do
+    task.invoke
+
+    form = Medium.find_by!(url: 'https://form.typeform.com/to/fysdS3Sd')
+    expect(Medium.where(url: 'https://form.typeform.com/to/fysdS3Sd').count).to eq(1)
+    expect(Media::TextMessagesBundle.where(key: %w[annonce_arret_deux_ko annonce_arret_deux_ko_fratrie]).pluck(:link1_id)).to eq([form.id, form.id])
+  end
+
+  it "remplace l'adresse brute par {URL} dans un trio Typeform déjà créé et pose son formulaire en lien" do
+    existing = FactoryBot.create(
+      :media_text_messages_bundle,
+      name: "Vérification de l'adresse", key: 'verification_adresse', body2: nil, body3: nil,
+      body1: "1001mots : Texte modifié par l'équipe : https://form.typeform.com/to/D8uWC8yF#st=xxxxx"
+    )
+
+    task.invoke
+
+    expect(existing.reload.body1).to eq("1001mots : Texte modifié par l'équipe : {URL}")
+    expect(existing.link1.url).to eq('https://form.typeform.com/to/D8uWC8yF')
+  end
+
+  it "pose la clé et remplace l'adresse brute par {URL} en un seul passage dans un trio Typeform du même nom sans clé" do
+    existing = FactoryBot.create(
+      :media_text_messages_bundle,
+      name: "Vérification de l'adresse", body2: nil, body3: nil,
+      body1: "1001mots : Texte modifié par l'équipe : https://form.typeform.com/to/D8uWC8yF#st=xxxxx"
+    )
+
+    task.invoke
+
+    expect(existing.reload).to have_attributes(key: 'verification_adresse', body1: "1001mots : Texte modifié par l'équipe : {URL}")
+    expect(existing.link1.url).to eq('https://form.typeform.com/to/D8uWC8yF')
+  end
+
+  %w[UPDATING_ADDRESS_TYPEFORM_ID UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID].each do |variable|
+    it "s'arrête avant toute création quand #{variable} est absent de l'environnement" do
+      ENV.delete(variable)
+
+      expect { task.invoke }.to raise_error(SystemExit).and output(/#{variable}/).to_stdout
+
+      expect(Media::TextMessagesBundle.count).to eq(0)
+      expect(Medium.where('url LIKE ?', 'https://form.typeform.com/%').count).to eq(0)
+    end
+  end
+
+  it 'ne crée ni trio ni formulaire en double quand elle est relancée' do
+    task.invoke
+    task.reenable
+
+    task.invoke
+
+    expect(Media::TextMessagesBundle.where(key: 'verification_adresse').count).to eq(1)
+    expect(Medium.where(url: 'https://form.typeform.com/to/D8uWC8yF').count).to eq(1)
+  end
+
+  it "garde le texte modifié par l'équipe d'un autre message automatique déjà créé" do
+    existing = FactoryBot.create(:media_text_messages_bundle, name: 'Démarrage tardif', key: 'demarrage_tardif', body2: nil, body3: nil,
+                                                              body1: '1001mots : Vos livres arrivent dans 2 mois.')
+
+    task.invoke
+
+    expect(existing.reload.body1).to eq('1001mots : Vos livres arrivent dans 2 mois.')
   end
 end
