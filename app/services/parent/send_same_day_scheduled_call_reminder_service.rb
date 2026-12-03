@@ -16,13 +16,14 @@ class Parent::SendSameDayScheduledCallReminderService
     bundle = find_bundle
     return self unless bundle
 
-    service = ProgramMessageService.new(
+    service = ProgramAutomaticMessageService.new(
       Time.zone.now.strftime('%d-%m-%Y'),
       Time.zone.now.hour < 8 ? '08:00' : Time.zone.now.strftime('%H:%M'),
       @recipients,
       bundle.body1,
       bundle.rcs_media_id_to_send(1),
-      bundle.redirection_target_id(1)
+      bundle.redirection_target_id(1),
+      automatic_message_key: BUNDLE.last, recipient_variables: recipient_variables
     ).call
     @errors << { service: 'SendSameDayScheduledCallReminderService', message: 'La programmation du message a échoué', errors: service.errors } if service.errors.any?
     self
@@ -35,5 +36,16 @@ class Parent::SendSameDayScheduledCallReminderService
     bundle = Media::TextMessagesBundle.find_automatic(name: name, key: key)
     @errors << Media::TextMessagesBundle.missing_message(name: name, key: key) unless bundle
     bundle
+  end
+
+  # Le RDV rappelé, pas le dernier RDV à venir que retiendrait ProgramMessageService.
+  def recipient_variables
+    @scheduled_calls.group_by(&:parent_id).transform_values do |scheduled_calls|
+      scheduled_call = scheduled_calls.min_by(&:scheduled_at)
+      {
+        'RDV_CALENDLY_SCHEDULED_AT_HOUR' => scheduled_call.scheduled_at.strftime('%H:%M'),
+        'RDV_CALENDLY_CANCEL_URL' => scheduled_call.cancel_url.to_s
+      }
+    end
   end
 end

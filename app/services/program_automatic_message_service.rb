@@ -21,6 +21,13 @@ class ProgramAutomaticMessageService < ProgramMessageService
     @recipient_data.each { |parent_id, data| data.merge!(@recipient_variables.fetch(parent_id, {}).slice(*@variables)) }
   end
 
+  protected
+
+  # La valeur manquante se vérifie sur celle qui part, pas sur celle que ProgramMessageService aurait calculée.
+  def add_recipient_data(parent, variable, value, error = nil)
+    super(parent, variable, @recipient_variables.fetch(parent.id, {}).fetch(variable, value), error)
+  end
+
   private
 
   def verify_parent_and_children_validity
