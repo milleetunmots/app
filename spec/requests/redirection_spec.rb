@@ -40,7 +40,7 @@ RSpec.describe RedirectionController, type: :request do
         .to eq('https://exemple.fr/page?x=caf%C3%A9%20et%20th%C3%A9')
     end
 
-    it "renvoie une url ordinaire telle quelle" do
+    it 'renvoie une url ordinaire telle quelle' do
       expect(redirect_location_for('https://www.youtube.com/watch?v=abc123')).to eq('https://www.youtube.com/watch?v=abc123')
     end
 
@@ -60,8 +60,8 @@ RSpec.describe RedirectionController, type: :request do
       end
     end
 
-    context "avec une url form.typeform.com" do
-      it "redirige avec le jeton du parent et compte la visite" do
+    context 'avec une url form.typeform.com' do
+      it 'redirige avec le jeton du parent et compte la visite' do
         location = redirect_location_for('https://form.typeform.com/to/D8uWC8yF')
 
         expect(location).to eq("https://form.typeform.com/to/D8uWC8yF#st=#{@redirection_url.parent.security_token}")
