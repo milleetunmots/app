@@ -60,6 +60,7 @@ fr:
         can_export_data: Peut exporter des données
         sms_hourly_recipients_limit: Plafond de destinataires par heure
         sms_daily_recipients_limit: Plafond de destinataires par jour
+        group_subscriptions: Souhaits de positionnement
         email: Email
         name: Nom
         user_role: Rôle

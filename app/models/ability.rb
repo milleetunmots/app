@@ -67,7 +67,7 @@ class Ability
       can %i[read update destroy], Task, reporter_id: user.id
       cannot_change_blocked_send_tasks
       can :manage, [Parent, Child, ChildSupport]
-      cannot %i[new create destroy discard select_module_for_parent1 select_module_for_parent2 add_child add_parent quit_group create_scheduled_call], [Parent, Child, ChildSupport]
+      cannot %i[new create destroy discard select_module_for_parent1 select_module_for_parent2 add_child add_parent quit_group create_scheduled_call scheduled_call_reminder], [Parent, Child, ChildSupport]
       cannot :read_sensitive_information, ChildSupport
       cannot :update_sensitive_information, ChildSupport
       cannot :update_ok_for_solicitation, ChildSupport

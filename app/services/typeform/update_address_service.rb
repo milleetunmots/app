@@ -40,7 +40,7 @@ module Typeform
       @answers.each do |answer|
         case answer[:field][:id]
         when FIELDS[@form_id][:address]
-          @parent.address = answer[:text]
+          @parent.address = without_forbidden_characters(answer[:text])
         when FIELDS[@form_id][:address_supplement]
           @parent.address_supplement = answer[:text] if answer[:text].present?
         when FIELDS[@form_id][:city_name]
@@ -48,7 +48,7 @@ module Typeform
         when FIELDS[@form_id][:postal_code]
           @parent.postal_code = answer[:number] || answer[:text]
         when FIELDS[@form_id][:letterbox_name]
-          @parent.letterbox_name = answer[:text]
+          @parent.letterbox_name = without_forbidden_characters(answer[:text])
         end
       end
 
@@ -61,6 +61,13 @@ module Typeform
         @child_support.save(validate: false)
       end
       self
+    end
+
+    private
+
+    # Le parent est enregistré sans validation : une adresse invalide l'exclurait ensuite des envois de SMS.
+    def without_forbidden_characters(text)
+      text&.gsub(ApplicationRecord::REGEX_FORBIDDEN_ADDRESS_CHARACTERS, ' ')&.squish
     end
   end
 end

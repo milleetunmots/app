@@ -142,6 +142,17 @@ RSpec.describe Typeform::UpdateAddressService do
         expect(parent.book_delivery_organisation_name).to be_nil
         expect(parent.book_delivery_location).to eq 'home'
       end
+
+      it "met à jour l'adresse des deux parents quand le parent 2 répond avec son jeton" do
+        second_parent = FactoryBot.create(:parent, address: parent.address, postal_code: parent.postal_code, city_name: parent.city_name)
+        child.update!(parent2: second_parent)
+        responses = form_responses_with_answers.deep_merge(hidden: { st: second_parent.security_token })
+
+        Typeform::UpdateAddressService.new(responses).call
+
+        expect(second_parent.reload.address).to eq(typeform_address)
+        expect(parent.reload.address).to eq(typeform_address)
+      end
     end
 
     context "with UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID" do
@@ -177,6 +188,28 @@ RSpec.describe Typeform::UpdateAddressService do
         parent.reload
         expect(parent.book_delivery_organisation_name).to be_nil
         expect(parent.book_delivery_location).to eq 'home'
+      end
+    end
+
+    context "quand l'adresse saisie contient des caractères interdits" do
+      let(:form_responses_with_forbidden_characters) do
+        form_responses.deep_merge(
+          hidden: { st: parent.security_token },
+          form_id: updating_address_typeform_id,
+          answers: [
+            { "type": "text", "text": "12 rue_des Lilas #3 *", "field": { "id": address_typeform_address_field } },
+            { "type": "text", "text": "Famille=Martin", "field": { "id": address_typeform_letterbox_name_field } }
+          ]
+        )
+      end
+
+      it 'les remplace par des espaces et laisse le parent valide' do
+        Typeform::UpdateAddressService.new(form_responses_with_forbidden_characters).call
+
+        parent.reload
+        expect(parent.address).to eq('12 rue des Lilas 3')
+        expect(parent.letterbox_name).to eq('Famille Martin')
+        expect(parent).to be_valid
       end
     end
 

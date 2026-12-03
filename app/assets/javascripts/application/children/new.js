@@ -202,6 +202,15 @@
     });
   };
 
+  // Sur une liste native, le navigateur impose sa couleur à l'option survolée.
+  var initEnrichedSelects = function() {
+    $('#new_child .form-group.date select, #child_parent1_attributes_degree_level_at_registration').each(function() {
+      var $select = $(this);
+      $select.select2({ minimumResultsForSearch: Infinity, placeholder: $select.find('option[value=""]').text() });
+      $select.data().select2.$container.addClass('form-control').toggleClass('is-invalid', $select.hasClass('is-invalid'));
+    });
+  };
+
   var init = function() {
     $postalCodeWarning.hide();
     initRegistrationConfirmationEmail();
@@ -215,6 +224,8 @@
         $postalCodeWarning.show();
       }
     });
+
+    initEnrichedSelects();
 
     if (bookDeliveryLocationSelect.length > 0) {
       bookDeliveryLocationSelect.select2();
