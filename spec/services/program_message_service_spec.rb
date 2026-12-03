@@ -899,4 +899,70 @@ RSpec.describe ProgramMessageService do
       expect(WebMock).to have_requested(:post, 'https://www.spot-hit.fr/api/envoyer/rcs').with(&single_with_template)
     end
   end
+
+  describe "trio dont l'adresse du formulaire Typeform est remplacée par {URL}" do
+    def typeform_bundle(body:, form_id:, rcs_media_id:)
+      form = FactoryBot.create(:media_form, url: "https://form.typeform.com/to/#{form_id}")
+      bundle = FactoryBot.create(:media_text_messages_bundle, body1: body, body2: nil, body3: nil, link1: form)
+      bundle.update_columns(rcs_media1_id: rcs_media_id, rcs_text_template1: true)
+      bundle
+    end
+
+    def with_rcs_single_text
+      previous = ENV.fetch('RCS_SINGLE_TEXT_ENABLED', nil)
+      ENV['RCS_SINGLE_TEXT_ENABLED'] = 'true'
+      yield
+    ensure
+      previous.nil? ? ENV.delete('RCS_SINGLE_TEXT_ENABLED') : ENV['RCS_SINGLE_TEXT_ENABLED'] = previous
+    end
+
+    def rcs_campaign_of(bundle)
+      WebMock::RequestRegistry.instance.reset!
+      with_rcs_single_text do
+        ProgramMessageService.new(Time.zone.tomorrow.strftime('%d-%m-%Y'), '12:30', ["parent.#{parent_2.id}"],
+                                  bundle.body1, bundle.rcs_media_id_to_send(1), bundle.redirection_target_id(1)).call
+      end
+      signature = WebMock::RequestRegistry.instance.requested_signatures.hash.keys.find { |request| request.uri.path == '/api/envoyer/rcs' }
+      Rack::Utils.parse_nested_query(signature.body)
+    end
+
+    def short_link_of(campaign)
+      campaign['custom_list_with_data'].values.first['URL']
+    end
+
+    it "envoie la demande de vérification d'adresse en RCS basic, avec le lien court de la famille à la fin du texte" do
+      bundle = typeform_bundle(body: "1001mots : Vous n'avez pas reçu votre dernier livre ? Vérifiez votre adresse sur ce lien : {URL}",
+                               form_id: 'VpPCzGfD', rcs_media_id: 1_239_999)
+
+      campaign = rcs_campaign_of(bundle)
+
+      expect(campaign['rcs_type']).to eq('basic')
+      expect(campaign['rcs_basic_message']).to end_with('{URL}')
+      expect(short_link_of(campaign)).to match(%r{/r/\d+/\h+\z})
+      expect(campaign.to_s).not_to include('typeform.com')
+    end
+
+    it "envoie l'annonce d'arrêt en RCS single texte avec son modèle et le lien court de la famille" do
+      body = "Bonjour, Votre accompagnement 1001mots s'arrête. Pour des raisons techniques, vous allez recevoir encore quelques SMS, " \
+             "répondez STOP si vous voulez les arrêter.\nSi vous avez quelques minutes pour nous faire un retour sur 1001mots, ce serait " \
+             'très utile : {URL}'
+      bundle = typeform_bundle(body: body, form_id: 'oy3wjinA', rcs_media_id: 1_239_991)
+
+      campaign = rcs_campaign_of(bundle)
+
+      expect(campaign).to include('rcs_type' => 'single', 'media_id' => '1239991')
+      expect(short_link_of(campaign)).to match(%r{/r/\d+/\h+\z})
+      expect(campaign.to_s).not_to include('typeform.com')
+    end
+
+    it "garde le lien court à la fin du SMS de secours de la demande de vérification d'adresse" do
+      bundle = typeform_bundle(body: "1001mots : Vous n'avez pas reçu votre dernier livre ? Vérifiez votre adresse sur ce lien : {URL}",
+                               form_id: 'VpPCzGfD', rcs_media_id: 1_239_999)
+
+      campaign = rcs_campaign_of(bundle)
+
+      expect(campaign['fallback_message']).to end_with('{URL}')
+      expect(short_link_of(campaign)).to match(%r{/r/\d+/\h+\z})
+    end
+  end
 end

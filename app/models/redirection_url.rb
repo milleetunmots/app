@@ -97,4 +97,31 @@ class RedirectionUrl < ApplicationRecord
     :children_source_details,
     to: :child,
     prefix: true
+
+  BUBBLE_HOST = '1001mots-app1.bubbleapps.io'.freeze
+  ACCOUNT_TYPEFORM_HOST = 'wr1q9w7z4ro.typeform.com'.freeze
+  PUBLIC_TYPEFORM_HOST = 'form.typeform.com'.freeze
+  TYPEFORM_HOSTS = [ACCOUNT_TYPEFORM_HOST, PUBLIC_TYPEFORM_HOST].freeze
+
+  def destination_url
+    # N'encode que les caractères hors ASCII imprimable (accents, espaces) : les « % » et « # »
+    # de l'url enregistrée sont conservés tels quels, sans double encodage.
+    uri = URI.parse(URI::DEFAULT_PARSER.escape(redirection_target_medium_url, /[^!-~]/))
+    uri.query = append_to(uri.query, URI.encode_www_form(child_support_id: child&.child_support_id)) if uri.host == BUBBLE_HOST
+    uri.fragment = append_to(uri.fragment, typeform_fields(uri.host)) if TYPEFORM_HOSTS.include?(uri.host)
+    uri.to_s
+  end
+
+  private
+
+  def typeform_fields(host)
+    token = "st=#{parent.security_token}"
+    return token if host == PUBLIC_TYPEFORM_HOST
+
+    "child_support_id=#{child&.child_support_id}&parent_id=#{parent_id}&#{token}"
+  end
+
+  def append_to(existing, fields)
+    [existing.presence, fields].compact.join('&')
+  end
 end

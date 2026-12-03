@@ -2,6 +2,12 @@
 namespace :text_messages_bundles do
   desc 'Create one TextMessagesBundle per automatic message, from the texts currently in the code'
   task create_automatic_messages: :environment do
+    missing_form_ids = %w[UPDATING_ADDRESS_TYPEFORM_ID UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID].select { |name| ENV[name].blank? }
+    if missing_form_ids.any?
+      puts "Arrêt : identifiant(s) de formulaire Typeform absent(s) de l'environnement : #{missing_form_ids.join(', ')}. Rien n'a été créé."
+      exit 1
+    end
+
     instagram_invitation = 'etrouvez sur Instagram nos idées d’activités et nos conseils pour occuper {PRENOM_ENFANT}, abonnez-vous ! ' \
                            "#{ENV['INSTAGRAM_LINK']}"
 
@@ -9,7 +15,7 @@ namespace :text_messages_bundles do
                     "Avec 1001mots, quand on n'arrive pas à échanger, l'accompagnement se termine pour que d'autres familles en profitent. " \
                     "Les livres et SMS vont donc s'arrêter bientôt.\nMerci d'avoir participé à ce programme. On vous souhaite de beaux " \
                     "moments avec {PRENOM_ENFANT} !\nEt si vous avez encore 1 minute, dites-nous ici ce que vous avez pensé de 1001mots : " \
-                    "https://form.typeform.com/to/fysdS3Sd#st=xxxxx\nL'équipe 1001mots"
+                    "{URL}\nL'équipe 1001mots"
     scheduled_call_reminder = "1001mots : Rappel de RDV\nBonjour,\nVous avez RDV %<day>s avec {PRENOM_ACCOMPAGNANTE}, votre accompagnante. " \
                               'Elle vous appellera vers {RDV_CALENDLY_SCHEDULED_AT_HOUR} sur votre numéro.%<delay>s Pensez à enregistrer ' \
                               "son numéro pour ne pas manquer l’appel : {NUMERO_AIRCALL_ACCOMPAGNANTE}.\nSi vous n'êtes plus disponible, " \
@@ -36,7 +42,7 @@ namespace :text_messages_bundles do
       'Arrêt · Famille pose problème / Inscrite sans accord / Ne veut pas du programme / Pratiques très avancées' =>
         "Bonjour, Votre accompagnement 1001mots s'arrête. Pour des raisons techniques, vous allez recevoir encore quelques SMS, " \
         "répondez STOP si vous voulez les arrêter.\nSi vous avez quelques minutes pour nous faire un retour sur 1001mots, ce serait " \
-        'très utile : https://form.typeform.com/to/oy3wjinA#st=xxxxx',
+        'très utile : {URL}',
       'Arrêt · Pas assez francophone' =>
         '1001mots : Bonjour, votre accompagnement s’arrête. Nous sommes désolés de ne pas pouvoir vous accompagner dans votre ' \
         "langue...\nVoici une playlist Youtube de vidéos dans plein de langues, il y aura peut-être la vôtre : " \
@@ -56,8 +62,7 @@ namespace :text_messages_bundles do
         "\nL'appel durera environ 20 minutes. Pensez à enregistrer son numéro pour ne pas manquer l'appel : {NUMERO_AIRCALL_ACCOMPAGNANTE}." \
         "\nSi vous n’êtes plus disponible, annulez le rdv ici : {RDV_CALENDLY_CANCEL_URL}\nA bientôt !",
       "Demande de vérification d'adresse (PND)" =>
-        "1001mots : Vous n'avez pas reçu votre dernier livre ? Vérifiez votre adresse sur ce lien : " \
-        "https://form.typeform.com/to/#{ENV['UPDATING_ADDRESS_TYPEFORM_ID']}#st=xxxxx",
+        "1001mots : Vous n'avez pas reçu votre dernier livre ? Vérifiez votre adresse sur ce lien : {URL}",
       'Démarrage tardif' =>
         '1001mots : En raison d’un grand nombre de demandes, vous recevrez nos livres et conseils dans environ 2 mois. Pas d’inquiétude, ' \
         "c'est normal si vous avez moins de nouvelles de nous d'ici là. A bientôt!",
@@ -122,13 +127,12 @@ namespace :text_messages_bundles do
         "parler ici : {CALENDLY_LINK}\nA bientôt !",
       "Vérification de l'adresse" =>
         "1001mots : Bonjour, nous allons bientôt envoyer un livre pour {PRENOM_ENFANT}. Nous allons l'envoyer à l'adresse suivante : " \
-        "\n{PARENT_ADDRESS}\nSi l'adresse postale ou le nom sur la boîte aux lettres ne sont pas bons, merci de les modifier ici : " \
-        "https://form.typeform.com/to/#{ENV['UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID']}#st=xxxxx",
+        "\n{PARENT_ADDRESS}\nSi l'adresse postale ou le nom sur la boîte aux lettres ne sont pas bons, merci de les modifier ici : {URL}",
       "Vérification de l'adresse pour le livre offert par un partenaire" =>
         "1001mots : Bonjour,\nVotre accompagnement avec 1001mots est fini ou sera bientôt fini. Mais un de nos partenaires tient à vous offrir " \
         "un dernier livre, récolté auprès de parents d'enfants plus grands, qui ont eu envie de partager les livres qu'ils ont aimés à l'âge " \
         "de {PRENOM_ENFANT}.\nNous allons l'envoyer à l'adresse suivante :\n{PARENT_ADDRESS}\nSi l'adresse postale ou le nom sur la boîte " \
-        'aux lettres ne sont pas bons, merci de les modifier ici : https://form.typeform.com/to/IDpRjIqI#st=xxxxx'
+        'aux lettres ne sont pas bons, merci de les modifier ici : {URL}'
     }
 
     keys = {
@@ -181,8 +185,23 @@ namespace :text_messages_bundles do
       'Messages aux familles bilingues (J+7)' => Medium.find_by(name: 'URLrecFSkjakLY8MWEvG')
     }
 
+    typeform_form_ids = {
+      'annonce_arret_deux_ko' => 'fysdS3Sd',
+      'annonce_arret_deux_ko_fratrie' => 'fysdS3Sd',
+      'arret_accompagnement' => 'oy3wjinA',
+      'verification_adresse_pnd' => ENV.fetch('UPDATING_ADDRESS_TYPEFORM_ID', nil),
+      'verification_adresse' => ENV.fetch('UPSTREAM_ADDRESS_UPDATING_TYPEFORM_ID', nil),
+      'verification_adresse_livre_partenaire' => 'IDpRjIqI'
+    }
+    typeform_forms = typeform_form_ids.transform_values do |form_id|
+      url = "https://form.typeform.com/to/#{form_id}"
+      Medium.kept.find_by(url: url) || Media::Form.create!(name: "Formulaire Typeform #{form_id}", url: url)
+    end
+    raw_typeform_link = %r{https://form\.typeform\.com/to/\w+(#\S*)?}
+
     created = []
     keyed = []
+    rewritten = []
     skipped = []
     texts.each do |name, body|
       key = keys.fetch(name)
@@ -190,19 +209,28 @@ namespace :text_messages_bundles do
 
       if existing.nil?
         puts "Lien introuvable pour « #{name} »" if links.key?(name) && links[name].nil?
-        bundle = Media::TextMessagesBundle.create!(name: name, key: key, body1: body.strip, link1: links[name], tag_list: ['message automatique'])
+        link = links[name] || typeform_forms[key]
+        bundle = Media::TextMessagesBundle.create!(name: name, key: key, body1: body.strip, link1: link, tag_list: ['message automatique'])
         created << name
         puts "Créé : #{name} (##{bundle.id})"
-      elsif existing.key.blank?
+        next
+      end
+
+      if existing.key.blank?
         existing.update_column(:key, key)
         keyed << name
         puts "Clé posée : #{name} (##{existing.id})"
-      else
-        skipped << name
       end
+      if typeform_forms.key?(key) && existing.body1.to_s.match?(raw_typeform_link)
+        existing.update!(body1: existing.body1.gsub(raw_typeform_link, '{URL}'), link1: typeform_forms[key])
+        rewritten << name
+        puts "Lien Typeform remplacé par {URL} : #{name} (##{existing.id})"
+      end
+      skipped << name unless keyed.include?(name) || rewritten.include?(name)
     end
 
     skipped.each { |name| puts "Déjà présent, ignoré : #{name}" }
-    puts "#{created.size} trio(s) créé(s), #{keyed.size} clé(s) posée(s), #{skipped.size} ignoré(s) sur #{texts.size}."
+    puts "#{created.size} trio(s) créé(s), #{keyed.size} clé(s) posée(s), #{rewritten.size} lien(s) Typeform remplacé(s), " \
+         "#{skipped.size} ignoré(s) sur #{texts.size}."
   end
 end
