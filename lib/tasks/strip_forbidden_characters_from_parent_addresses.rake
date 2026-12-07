@@ -1,4 +1,4 @@
-# One-shot, exécutée en production le JJ/MM/AAAA
+# One-shot, exécutée en production le 03/12/2026
 #   rake parents:list_forbidden_address_characters
 #   rake parents:strip_forbidden_address_characters
 namespace :parents do

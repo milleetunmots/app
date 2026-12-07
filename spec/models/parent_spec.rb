@@ -280,4 +280,42 @@ RSpec.describe Parent, type: :model do
       expect(Parent.ok_for_solicitation_is("peut-être")).to be_empty
     end
   end
+
+  describe 'changement de numéro et case « contacter parent 2 »' do
+    context 'quand le parent 1 prend le numéro du parent 2' do
+      it 'décoche la case pour tous les enfants du couple' do
+        alex = FactoryBot.create(:parent, phone_number: '0611111111')
+        sam = FactoryBot.create(:parent, phone_number: '0612345678')
+        children = FactoryBot.create_list(:child, 3, parent1: alex, parent2: sam, should_contact_parent2: true)
+
+        alex.update!(phone_number: '06 12 34 56 78')
+
+        expect(children.map { |child| child.reload.should_contact_parent2 }).to eq([false, false, false])
+      end
+    end
+
+    context 'quand le parent 2 prend le numéro du parent 1' do
+      it 'décoche la case' do
+        alex = FactoryBot.create(:parent, phone_number: '0612345678')
+        sam = FactoryBot.create(:parent, phone_number: '0611111111')
+        child = FactoryBot.create(:child, parent1: alex, parent2: sam, should_contact_parent2: true)
+
+        sam.update!(phone_number: '06 12 34 56 78')
+
+        expect(child.reload.should_contact_parent2).to be false
+      end
+    end
+
+    context 'quand les deux numéros redeviennent différents' do
+      it 'ne recoche pas la case' do
+        alex = FactoryBot.create(:parent, phone_number: '0612345678')
+        sam = FactoryBot.create(:parent, phone_number: '0612345678')
+        child = FactoryBot.create(:child, parent1: alex, parent2: sam, should_contact_parent2: true)
+
+        sam.update!(phone_number: '06 11 11 11 11')
+
+        expect(child.reload.should_contact_parent2).to be false
+      end
+    end
+  end
 end

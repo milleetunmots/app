@@ -119,7 +119,8 @@ class Parent < ApplicationRecord
   before_create :add_preferred_channel_tag, if: -> { preferred_channel.present? }
   after_create :should_be_contacted_as_parent2, if: -> { parent2_creation.present? }
   after_save :update_aircall_contact, if: -> { saved_change_to_discarded_at? && discarded_at.present? }
-  after_save :change_the_other_parent_address, :should_not_contact_parent2
+  after_save :change_the_other_parent_address
+  after_save :stop_contacting_parent2_sharing_phone_number, if: :saved_change_to_phone_number?
   after_save :change_child_support_address_suspected_invalid_at
   after_commit :create_aircall_contact, if: -> { created_by_us.present? }, on: :create
   after_validation :geocode, if: -> { address.present? && (address_changed? || city_name_changed? || postal_code_changed?) }
@@ -441,10 +442,8 @@ class Parent < ApplicationRecord
     end
   end
 
-  def should_not_contact_parent2
-    parent2_children.select { |child| child.parent1.phone_number == phone_number }.each do |child|
-      child.update_column(:should_contact_parent2, false)
-    end
+  def stop_contacting_parent2_sharing_phone_number
+    children.where(should_contact_parent2: true).find_each(&:stop_contacting_parent2_sharing_parent1_phone_number!)
   end
 
   def add_preferred_channel_tag

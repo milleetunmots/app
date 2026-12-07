@@ -1,4 +1,4 @@
-# One-shot, à exécuter en production (les valeurs de l'ENV sont figées dans les textes).
+# One-shot, exécutée en production le 03/12/2026 (les valeurs de l'ENV sont figées dans les textes).
 namespace :text_messages_bundles do
   desc 'Create one TextMessagesBundle per automatic message, from the texts currently in the code'
   task create_automatic_messages: :environment do

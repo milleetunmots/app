@@ -16,6 +16,7 @@ RSpec.describe WorkshopParticipationController, type: :request do
     end
 
     it "propose chaque créneau et le refus quand l'atelier a deux créneaux" do
+      travel_to Time.zone.local(2026, 12, 1)
       workshop = FactoryBot.create(
         :workshop,
         workshop_date: Date.new(2026, 12, 5),

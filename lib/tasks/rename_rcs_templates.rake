@@ -1,4 +1,4 @@
-# One-shot, à lancer en production après rcs:create_templates : la base de production porte le contenu à jour des modèles.
+# One-shot, exécutée en production le 03/12/2026, avant rcs:create_templates : la base de production porte le contenu à jour des modèles.
 namespace :rcs do
   desc 'Rename existing RCS templates of kept text bundles after their module, week and message (Spot-Hit replaces the whole template)'
   task rename_templates: :environment do
