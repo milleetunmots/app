@@ -524,4 +524,57 @@ RSpec.describe Child, type: :model do
       expect(old_child_support.reload).to be_discarded
     end
   end
+
+  describe 'case « contacter parent 2 » quand les deux parents ont le même numéro' do
+    context 'quand les deux numéros sont saisis dans des formats différents' do
+      it "décoche la case à l'enregistrement" do
+        parent1 = FactoryBot.build(:parent, phone_number: '06 12 34 56 78')
+        parent2 = FactoryBot.build(:parent, phone_number: '+33 6 12 34 56 78')
+        child = FactoryBot.build(:child, parent1: parent1, parent2: parent2, should_contact_parent2: true)
+
+        child.save!
+
+        expect(child.reload.should_contact_parent2).to be false
+      end
+    end
+
+    context "quand les deux numéros diffèrent d'un chiffre" do
+      it 'laisse la case cochée' do
+        parent1 = FactoryBot.build(:parent, phone_number: '06 12 34 56 78')
+        parent2 = FactoryBot.build(:parent, phone_number: '06 12 34 56 79')
+        child = FactoryBot.build(:child, parent1: parent1, parent2: parent2, should_contact_parent2: true)
+
+        child.save!
+
+        expect(child.reload.should_contact_parent2).to be true
+      end
+    end
+
+    context 'quand la case est recochée à la main' do
+      it "enregistre l'enfant sans erreur et décoche la case" do
+        parent1 = FactoryBot.create(:parent, phone_number: '0612345678')
+        parent2 = FactoryBot.create(:parent, phone_number: '0612345678')
+        child = FactoryBot.create(:child, parent1: parent1, parent2: parent2)
+
+        saved = child.update(should_contact_parent2: true)
+
+        expect(saved).to be true
+        expect(child.errors).to be_empty
+        expect(child.reload.should_contact_parent2).to be false
+      end
+    end
+
+    context "quand le parent 1 n'est pas contacté" do
+      it 'décoche la case du parent 2 sans toucher à celle du parent 1 ni au statut' do
+        parent1 = FactoryBot.create(:parent, phone_number: '0612345678')
+        parent2 = FactoryBot.create(:parent, phone_number: '0612345678')
+        child = FactoryBot.create(:child, parent1: parent1, parent2: parent2, should_contact_parent1: false, group_status: 'waiting')
+        child.update_column(:should_contact_parent2, true)
+
+        child.update!(first_name: 'Léana')
+
+        expect(child.reload).to have_attributes(should_contact_parent1: false, should_contact_parent2: false, group_status: 'waiting')
+      end
+    end
+  end
 end
