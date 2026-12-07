@@ -197,6 +197,50 @@ RSpec.describe Child::CreateService do
         expect(subject.call.child.child_support.children.count).to eq 3
       end
     end
+
+    context 'quand les deux parents ont le même numéro' do
+      let(:parent1_attributes) do
+        {
+          letterbox_name: Faker::Name.name,
+          address: Faker::Address.street_address,
+          postal_code: '75020',
+          city_name: Faker::Address.city,
+          first_name: 'Alex',
+          last_name: 'Martin',
+          phone_number: '06 12 34 56 78',
+          gender: 'f'
+        }
+      end
+      let(:parent2_attributes) { { first_name: 'Sam', last_name: 'Martin', phone_number: '06 12 34 56 78', gender: 'm' } }
+
+      it "inscrit l'enfant sans contacter le parent 2" do
+        child = subject.call.child
+
+        expect(child).to be_persisted
+        expect(child.reload).to have_attributes(should_contact_parent1: true, should_contact_parent2: false)
+      end
+
+      context 'avec une fratrie' do
+        let(:siblings_attributes) do
+          [
+            {
+              gender: '',
+              first_name: 'Tom',
+              last_name: 'Martin',
+              'birthdate(3i)' => birthdate.day.to_s,
+              'birthdate(2i)' => birthdate.month.to_s,
+              'birthdate(1i)' => birthdate.year.to_s
+            }
+          ]
+        end
+
+        it 'ne contacte le parent 2 pour aucun enfant de la fratrie' do
+          child = subject.call.child
+
+          expect(child.child_support.children.pluck(:should_contact_parent2)).to eq([false, false])
+        end
+      end
+    end
   end
 
   context "when params are not valid" do

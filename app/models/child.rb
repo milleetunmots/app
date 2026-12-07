@@ -55,6 +55,7 @@ class Child < ApplicationRecord
   include Discard::Model
   include TagsSharedConcern
   include NameFormatConcern
+  include SharedPhoneParentsConcern
 
   attr_accessor :parent1_selection, :parent2_selection
 

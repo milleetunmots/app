@@ -107,4 +107,20 @@ RSpec.describe "Admin rattachement d'un enfant à un parent", type: :request do
       end
     end
   end
+
+  context 'quand un caller rattache un parent 2 qui a le même numéro que le parent 1' do
+    it 'enregistre le rattachement sans contacter le parent 2' do
+      parent1 = FactoryBot.create(:parent, phone_number: '0612345678')
+      enfant = FactoryBot.create(:child, parent1: parent1, group_status: 'waiting')
+      enfant.child_support.update!(supporter: awa)
+      parent2 = FactoryBot.create(:parent, phone_number: '0612345678')
+      sign_in awa
+
+      patch "/admin/children/#{enfant.id}", params: { child: { parent2_id: parent2.id, should_contact_parent2: '1' } }
+      get "/admin/child_supports/#{enfant.child_support.id}/edit", params: { r: 'true' }
+
+      expect(enfant.reload).to have_attributes(parent2_id: parent2.id, should_contact_parent2: false)
+      expect(response.body).to include('Ne pas contacter')
+    end
+  end
 end
