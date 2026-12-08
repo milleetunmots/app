@@ -51,17 +51,23 @@ Rack::Attack.throttled_responder = ->(request) do
   ErrorPage.response(429, 'Retry-After' => retry_after.to_s)
 end
 
-# 3 requêtes / seconde / IP (abaissé de 5 à 3 en mai 2023, cf. d62ecfe3)
+spot_hit_webhook_ips = -> { ENV.fetch('SPOT_HIT_WEBHOOK_IPS', '').split(',').map(&:strip).reject(&:empty?) }
+
+# Spot-Hit ne renvoie jamais un webhook refusé : seules les adresses hors de sa liste sont plafonnées, et aucune sans liste.
 Rack::Attack.throttle('limit webhooks', limit: 3, period: 1) do |request|
-  if request.path.start_with?('/spot_hit/')
-    request.ip
-  end
+  next unless request.path.start_with?('/spot_hit/')
+
+  allowed_ips = spot_hit_webhook_ips.call
+  request.ip if allowed_ips.any? && allowed_ips.exclude?(request.ip)
+end
+
+# Lire d'abord purge une clé expirée, que MemoryStore#write(unless_exist:) prendrait encore pour présente.
+webhook_alert_due = ->(ip) do
+  key = "webhook_alert:#{ip}"
+  Rack::Attack.cache.store.read(key).nil? && Rack::Attack.cache.store.write(key, true, expires_in: 1.hour, unless_exist: true)
 end
 
 # Sans trace, impossible de savoir si une limite se déclenche réellement.
-# C'est surtout vrai pour les webhooks Spot Hit : aucun mécanisme ne rejoue un
-# callback refusé, donc chaque 429 est une donnée définitivement perdue
-# (statut de délivrance, réponse d'un parent, ou demande de STOP).
 ActiveSupport::Notifications.subscribe('throttle.rack_attack') do |_name, _start, _finish, _id, payload|
   request = payload[:request]
   rule = request.env['rack.attack.matched']
@@ -70,9 +76,10 @@ ActiveSupport::Notifications.subscribe('throttle.rack_attack') do |_name, _start
     "path=#{request.path} ip=#{request.ip}"
   )
 
-  # Rollbar uniquement pour les throttles de login : les 429 sur les webhooks
-  # Spot Hit sont trop fréquents et satureraient le quota du plan gratuit.
   if rule.to_s.start_with?('login/')
     Rollbar.warning('Rack::Attack throttle triggered', rule: rule, path: request.path, ip: request.ip)
+  elsif rule == 'limit webhooks' && webhook_alert_due.call(request.ip)
+    # Chaque refus est un webhook Spot-Hit perdu ; une alerte par adresse et par heure ménage le quota Rollbar.
+    Rollbar.error('Rack::Attack limit webhooks', path: request.path, ip: request.ip)
   end
 end
