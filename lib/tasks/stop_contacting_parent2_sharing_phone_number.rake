@@ -1,3 +1,4 @@
+# One-shot, exécutée en production le 08/12/2026
 #   rake child:list_parent2_sharing_parent1_phone_number
 #   rake child:fix_parent2_sharing_parent1_phone_number
 namespace :child do
