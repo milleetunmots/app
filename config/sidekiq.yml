@@ -35,7 +35,7 @@
       cron: '0 6 * * 1' # tous les lundis à 6h
       class: Medium::AuditUrlsJob
     handle_duplicate_job:
-      cron: '0 6 * * 7'
+      cron: '0 6 * * *' # tous les jours à 6h
       class: Child::HandleDuplicateJob
     import_books_job:
       cron: '0 22 * * *'
