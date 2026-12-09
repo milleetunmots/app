@@ -1,5 +1,7 @@
 SPOT_HIT_API_KEY: xxx
 SPOT_HIT_AGENT_ID: xxx
+# Adresses Spot-Hit séparées par des virgules : leurs webhooks ne sont pas plafonnés, les autres le sont à 3 par seconde. Vide : aucun plafond.
+SPOT_HIT_WEBHOOK_IPS: ""
 GOOGLE_MAPS_API_KEY: xxx
 TYPEFORM_CLIENT_SECRET: xxx
 TYPEFORM_CLIENT_ID: xxx
