@@ -9,9 +9,12 @@ RSpec.describe 'Planification du traitement des doublons' do
     sidekiq_config[:scheduler][:schedule]['handle_duplicate_job']
   end
 
-  # sidekiq-scheduler ignore la clé :timezone: ; sans TZ dans l'ENV, rufus suit config.time_zone
+  def scheduler_time_zone_from_rails_config
+    Time.zone.name
+  end
+
   def next_run_after(time)
-    Fugit::Cron.parse("#{handle_duplicate_schedule['cron']} #{Time.zone.name}").next_time(time).to_t
+    Fugit::Cron.parse("#{handle_duplicate_schedule['cron']} #{scheduler_time_zone_from_rails_config}").next_time(time).to_t
   end
 
   def paris_time(*args)
