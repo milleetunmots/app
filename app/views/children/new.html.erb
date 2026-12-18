@@ -67,7 +67,7 @@
               <div class="col-sm-6">
                 <label class="select required" for="form_received_from"><%= @form_received_from.html_safe %></label>
                 <select class="form-control select required" id="form_received_from">
-                  <option value='caf'> La CAF </option>
+                  <option value='caf'> <%= @programme_malin ? 'Programme Malin' : 'La CAF' %> </option>
                   <!-- Check changeChildrenSourceSelectOptions in new.js IF you uncomment BAO option-->
                   <!-- we commented out changeChildrenSourceSelectOptions(window.cafOptions) to avoid losing the selected source if form has an error -->
                   <!-- <option value='bao'> Mon entourage </option> -->

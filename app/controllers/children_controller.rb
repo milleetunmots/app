@@ -3,6 +3,9 @@ class ChildrenController < ApplicationController
   include ApplicationHelper
 
   SIBLINGS_COUNT = 3
+  # utm_caf du lien CAF diffusé par le Programme Malin : le formulaire ne doit
+  # alors pas mentionner la CAF.
+  PROGRAMME_MALIN_UTM_CAF = 'malin92'.freeze
 
   skip_before_action :authenticate_admin_user!
   before_action :set_src_url
@@ -305,6 +308,8 @@ class ChildrenController < ApplicationController
       @utm_caf = utm_caf_params
       @registration_caf_detail = I18n.t('inscription_caf.details')
       @source_details_label = I18n.t('source_details_label.parent')
+      @programme_malin = params[:utm_caf] == PROGRAMME_MALIN_UTM_CAF
+      @banner = I18n.t('inscription_banner.form2_programme_malin') if @programme_malin
     else
       @terms_accepted_at_label = I18n.t('inscription_terms_accepted_at_label.parent')
       @source_label = I18n.t('source_label.parent')

@@ -66,6 +66,14 @@ fr:
         <li><b>6 livres</b> pour votre enfant, envoyés dans votre boîte aux lettres</li>
       </ul>
       <p>Inscription réservée aux parents ayant reçu un email ou SMS de leur <b>CAF</b>.</p>
+    form2_programme_malin: |
+      <p>Pendant 1 an, vous allez recevoir <b>gratuitement</b> un programme adapté à l'âge de votre bébé (entre 0 et 30 mois)&nbsp;:</p>
+      <ul>
+        <li><b>4 appels</b> de spécialistes de la petite enfance, pour discuter et poser vos questions</li>
+        <li>chaque semaine, des <b>idées d'activités et des conseils par SMS</b></li>
+        <li><b>6 livres</b> pour votre enfant, envoyés dans votre boîte aux lettres</li>
+      </ul>
+      <p>Inscription réservée aux parents ayant reçu un email ou SMS du <b>Programme Malin</b>.</p>
     form3: &pro_banner |
       <p>Programme d'un an, adapté à l'âge de l'enfant (entre 0 et 30 mois). Gratuit et sans engagement pour les familles.</p>
       <ul>
