@@ -71,6 +71,24 @@ RSpec.describe ChildrenController, type: :request do
         expect(response.body).not_to include 'id="want_registration_confirmation_email"'
       end
     end
+
+    context "when URL is inscriptioncaf" do
+      it "mentionne la CAF sans utm Programme Malin" do
+        get "/inscriptioncaf", params: { utm_caf: 'caf93' }
+
+        expect(response.body).to include I18n.t('inscription_banner.form2')
+        expect(response.body).to include 'La CAF'
+        expect(response.body).not_to include 'Programme Malin'
+      end
+
+      it "remplace la CAF par le Programme Malin avec le lien du Programme Malin" do
+        get "/inscriptioncaf", params: { utm_source: 'malin92', utm_caf: 'malin92' }
+
+        expect(response.body).to include I18n.t('inscription_banner.form2_programme_malin')
+        expect(response.body).not_to include I18n.t('inscription_banner.form2')
+        expect(response.body).not_to include 'La CAF'
+      end
+    end
   end
 
   describe "#create" do
