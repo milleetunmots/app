@@ -2,6 +2,9 @@ SPOT_HIT_API_KEY: xxx
 SPOT_HIT_AGENT_ID: xxx
 # Adresses Spot-Hit séparées par des virgules : leurs webhooks ne sont pas plafonnés, les autres le sont à 3 par seconde. Vide : aucun plafond.
 SPOT_HIT_WEBHOOK_IPS: ""
+# Threads Sidekiq réservés à la file `low` (webhooks Spot Hit), à part des jobs métier. Vide : file traitée avec les autres.
+# Chaque thread tient une connexion : le pool de la base de Sidekiq doit couvrir sa concurrence plus celle-ci (5 + 2 = 7).
+SIDEKIQ_LOW_QUEUE_CONCURRENCY: ""
 GOOGLE_MAPS_API_KEY: xxx
 TYPEFORM_CLIENT_SECRET: xxx
 TYPEFORM_CLIENT_ID: xxx

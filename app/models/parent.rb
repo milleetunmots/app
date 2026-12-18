@@ -63,6 +63,7 @@
 #  index_parents_on_job                     (job)
 #  index_parents_on_last_name               (last_name)
 #  index_parents_on_latitude_and_longitude  (latitude,longitude)
+#  index_parents_on_phone_number            (phone_number)
 #  index_parents_on_phone_number_national   (phone_number_national)
 #  index_parents_on_postal_code             (postal_code)
 #

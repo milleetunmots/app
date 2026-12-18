@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_20_100000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_18_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_trgm"
   enable_extension "plpgsql"
@@ -751,6 +751,7 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_20_100000) do
     t.index ["job"], name: "index_parents_on_job"
     t.index ["last_name"], name: "index_parents_on_last_name"
     t.index ["latitude", "longitude"], name: "index_parents_on_latitude_and_longitude"
+    t.index ["phone_number"], name: "index_parents_on_phone_number"
     t.index ["phone_number_national"], name: "index_parents_on_phone_number_national"
     t.index ["postal_code"], name: "index_parents_on_postal_code"
   end

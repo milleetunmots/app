@@ -12,115 +12,117 @@ RSpec.describe Event::UpdateTextMessageStatusService do
     FactoryBot.create(:text_message, related: parent2, spot_hit_message_id: campaign_id, spot_hit_status: 0)
   end
 
-  subject(:service) { described_class.new(message_id_from_spot_hit: campaign_id, status: '1').call }
-
-  def stub_dlr(status:, body:, content_type: 'application/json')
+  before do
+    allow(Rollbar).to receive(:error)
     stub_request(:post, 'https://www.spot-hit.fr/api/dlr')
-      .to_return(status: status, body: body, headers: { 'Content-Type' => content_type })
   end
 
-  # Format réel observé en production (Rollbar du 21/08/2026) : l'API DLR renvoie
-  # un tableau de reçus `[numéro, statut, envoyé_le, reçu_le, ..., campagne, ...]`
-  # et non un objet. La garde `usable_receipts?` doit l'accepter.
-  context 'when the DLR endpoint returns the receipts as an array of receipts' do
-    before do
-      stub_dlr(
-        status: 200,
-        body: [
-          [parent1.phone_number, 1, 1_787_221_817, 1_787_221_826, 0, campaign_id.to_i, '', ''],
-          [parent2.phone_number, 2, 1_787_221_817, 1_787_221_837, 0, campaign_id.to_i, '', '']
-        ].to_json
-      )
-    end
+  def call(status:, phone_number: '+33612345678', message_id: campaign_id)
+    described_class.new(message_id_from_spot_hit: message_id, status: status, phone_number: phone_number).call
+  end
 
-    it 'updates each message with its receipt status' do
-      service
+  # Spot Hit envoie un accusé par destinataire : seul l'event de ce destinataire
+  # dans la campagne change, sans relire toute la campagne chez Spot Hit.
+  context 'with the recipient phone number' do
+    it 'updates only the message of the recipient' do
+      call(status: '1')
+
       expect(message1.reload.spot_hit_status).to eq(1)
-      expect(message2.reload.spot_hit_status).to eq(2)
+      expect(message2.reload.spot_hit_status).to eq(0)
     end
 
-    it 'does not report anything to Rollbar' do
-      allow(Rollbar).to receive(:error)
-      service
+    it 'does not call the Spot Hit DLR API' do
+      call(status: '1')
+
+      expect(a_request(:post, 'https://www.spot-hit.fr/api/dlr')).not_to have_been_made
+    end
+
+    it 'accepts a national phone number format' do
+      call(status: '1', phone_number: '0612345678')
+
+      expect(message1.reload.spot_hit_status).to eq(1)
+    end
+
+    it 'updates every parent sharing the number in the campaign' do
+      sibling_parent = FactoryBot.create(:parent, phone_number: '+33612345678')
+      sibling_message = FactoryBot.create(:text_message, related: sibling_parent, spot_hit_message_id: campaign_id, spot_hit_status: 0)
+
+      call(status: '2')
+
+      expect(message1.reload.spot_hit_status).to eq(2)
+      expect(sibling_message.reload.spot_hit_status).to eq(2)
+    end
+
+    it 'leaves the messages of another campaign untouched' do
+      other_campaign_message = FactoryBot.create(:text_message, related: parent1, spot_hit_message_id: '999', spot_hit_status: 0)
+
+      call(status: '1')
+
+      expect(other_campaign_message.reload.spot_hit_status).to eq(0)
+    end
+
+    it 'leaves an incoming message sharing the campaign id untouched' do
+      incoming = FactoryBot.create(:text_message, related: parent1, spot_hit_message_id: campaign_id, spot_hit_status: 1, originated_by_app: false)
+
+      call(status: '4')
+
+      expect(incoming.reload.spot_hit_status).to eq(1)
+    end
+
+    # Spot Hit ne garantit pas l'ordre d'arrivée des accusés.
+    it 'keeps a final status when an older one arrives late' do
+      message1.update!(spot_hit_status: 1)
+
+      call(status: '2')
+
+      expect(message1.reload.spot_hit_status).to eq(1)
+    end
+
+    it 'moves a sent message to failure' do
+      message1.update!(spot_hit_status: 2)
+
+      call(status: '4')
+
+      expect(message1.reload.spot_hit_status).to eq(4)
+    end
+
+    it 'reports a status outside the Spot Hit SMS range without touching the message' do
+      call(status: '9')
+
+      expect(message1.reload.spot_hit_status).to eq(0)
+      expect(Rollbar).to have_received(:error).with('Event::UpdateTextMessageStatusService: statut inconnu', hash_including(status: '9'))
+    end
+
+    it 'reports a recipient missing from a campaign sent by the app' do
+      call(status: '1', phone_number: '+33600000000')
+
+      expect(Rollbar).to have_received(:error).with('Event::UpdateTextMessageStatusService: destinataire introuvable dans la campagne', hash_including(message_id: campaign_id))
+    end
+
+    # Campagnes envoyées depuis l'interface Spot Hit, staging ou local.
+    it 'ignores silently a campaign unknown to the app' do
+      call(status: '1', message_id: 'unknown')
+
       expect(Rollbar).not_to have_received(:error)
     end
   end
 
-  context 'when the DLR endpoint returns the receipts as an object keyed by phone number' do
-    before do
-      stub_dlr(status: 200, body: { parent1.phone_number => 1, parent2.phone_number => 2 }.to_json)
-    end
+  context 'without the recipient phone number' do
+    it 'updates the message of a single-recipient campaign' do
+      message2.destroy!
 
-    it 'updates each message with its receipt status' do
-      service
+      call(status: '1', phone_number: nil)
+
       expect(message1.reload.spot_hit_status).to eq(1)
-      expect(message2.reload.spot_hit_status).to eq(2)
-    end
-  end
-
-  # Non-régression Rollbar #983 : sans cette garde, l'exception faisait tomber le
-  # job, et un corps JSON inattendu basculait toute la campagne en statut 4.
-  context 'when the DLR endpoint returns a non-JSON body' do
-    before do
-      allow(Rollbar).to receive(:error)
-      stub_dlr(status: 502, body: 'error', content_type: 'text/html')
     end
 
-    it 'does not raise' do
-      expect { service }.not_to raise_error
-    end
+    # La réconciliation quotidienne rattrape la campagne en un seul appel DLR.
+    it 'leaves a multi-recipient campaign to the reconciliation without calling the DLR API' do
+      call(status: '1', phone_number: nil)
 
-    it 'leaves every status untouched rather than marking the campaign as failed' do
-      service
       expect(message1.reload.spot_hit_status).to eq(0)
       expect(message2.reload.spot_hit_status).to eq(0)
-    end
-
-    it 'reports the incident to Rollbar' do
-      service
-      expect(Rollbar).to have_received(:error).with(
-        'Event::UpdateTextMessageStatusService: réponse DLR inexploitable',
-        hash_including(campaign_id: campaign_id)
-      )
-    end
-  end
-
-  context 'when the DLR endpoint returns a JSON error payload' do
-    before do
-      allow(Rollbar).to receive(:error)
-      stub_dlr(status: 200, body: { 'erreurs' => { '1' => 'Clé API invalide' } }.to_json)
-    end
-
-    it 'leaves every status untouched' do
-      service
-      expect(message1.reload.spot_hit_status).to eq(0)
-      expect(message2.reload.spot_hit_status).to eq(0)
-    end
-  end
-
-  # Un corps vide n'est pas une liste de reçus « tous en échec » : c'est le cas
-  # normal d'une campagne pas encore distribuée. Sans cette garde, le fallback
-  # `spot_hit_status: 4` basculait toute la campagne en échec.
-  [['an empty JSON object', '{}'], ['an empty JSON array', '[]']].each do |label, body|
-    context "when the DLR endpoint returns #{label}" do
-      before do
-        allow(Rollbar).to receive(:error)
-        stub_dlr(status: 200, body: body)
-      end
-
-      it 'leaves every status untouched' do
-        service
-        expect(message1.reload.spot_hit_status).to eq(0)
-        expect(message2.reload.spot_hit_status).to eq(0)
-      end
-
-      it 'reports the incident to Rollbar' do
-        service
-        expect(Rollbar).to have_received(:error).with(
-          'Event::UpdateTextMessageStatusService: réponse DLR inexploitable',
-          hash_including(campaign_id: campaign_id)
-        )
-      end
+      expect(a_request(:post, 'https://www.spot-hit.fr/api/dlr')).not_to have_been_made
     end
   end
 end
