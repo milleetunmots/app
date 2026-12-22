@@ -3,13 +3,14 @@
 // Plages de RDV par session d'appel (Réglages de RDV) : état de chaque ligne posé par
 // la vue puis par call_session_date_overrides.js
 .call-session-date-overrides-panel
-  .call-session-override-border--persisted
-    border-left: 4px solid $success
-  .call-session-override-border--alert
-    border-left: 4px solid $danger
+  // Date limite proche d'une plage non personnalisée : ligne sur fond orangé et étiquette
+  .call-session-override-row--alert td
+    background-color: $warning-bg
 
-  .call-session-override-modification-deadline--alert
-    color: $danger
+  .call-session-override-alert-tag
+    margin-left: 6px
+    background-color: $warning
+    color: #FFFFFF
 
   .reset-call-session-override
     color: $ink-soft
@@ -24,3 +25,74 @@
 
     &--error
       color: $danger
+
+  .call-session-slots-section
+    margin-top: 24px
+
+    &:first-of-type
+      margin-top: 0
+
+  .call-session-slots-section__title
+    margin: 0 0 4px
+    color: $ink
+    font-size: $text-sm
+    font-weight: 700
+    letter-spacing: 0.04em
+    text-transform: uppercase
+
+  .call-session-slots-section__hint
+    margin: 0 0 12px
+    font-size: $text-xs
+    color: $ink-soft
+
+  .call-session-slots-families-link
+    font-weight: 700
+    text-decoration: underline
+
+  .call-session-override-range
+    display: inline-flex
+    align-items: center
+    gap: 6px
+
+  .call-session-override-locked-range
+    display: inline-flex
+    align-items: center
+    gap: 6px
+    padding: 4px 10px
+    border-radius: $radius
+    background: $sunken
+    color: $ink-soft
+
+  .call-session-override-deadline-passed
+    display: block
+    font-size: $text-xs
+    color: $ink-soft
+
+  .call-session-slots-filters
+    display: flex
+    align-items: center
+    flex-wrap: wrap
+    gap: 8px
+    margin-bottom: 20px
+
+  .call-session-slots-filter
+    padding: 4px 12px
+    border: 1px solid $line-strong
+    border-radius: $radius-pill
+    color: $ink
+    font-size: $text-sm
+    text-decoration: none
+    transition: background-color $transition, border-color $transition
+
+    &[aria-pressed="true"]
+      background: $highlight
+      border-color: $highlight
+
+  .call-session-slots-filters__default
+    margin-left: auto
+    font-size: $text-xs
+    color: $ink-soft
+
+  .call-session-slots-section__count
+    margin-left: 6px
+    color: $ink-soft

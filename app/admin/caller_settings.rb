@@ -5,36 +5,10 @@ ActiveAdmin.register_page 'Réglages de RDV' do
     render partial: 'admin/admin_user_can_send_automatic_sms_parameters/modal'
     render partial: 'admin/admin_user_can_send_automatic_sms_parameters/settings_panel', locals: { access_to_settings: false }
 
-    assigned_group_ids = ChildSupport.all_supported_by(current_admin_user.id).joins(:children).distinct.pluck('children.group_id').compact
-    positioned_group_ids = Group.kept.where(id: current_admin_user.group_subscriptions.keys, is_programmed: false).ids
-    group_ids = assigned_group_ids | positioned_group_ids
-    groups = Group.where(id: group_ids)
-    existing_overrides = CallSessionDateOverride
-                         .where(admin_user: current_admin_user, group_id: group_ids)
-                         .index_by { |o| [o.group_id, o.call_session] }
-
-    overrides = groups.flat_map do |group|
-      CallSessionDateOverride::CALL_SESSIONS.filter_map do |call_session|
-        session_start = group.send("call#{call_session}_start_date")
-        session_end = group.send("call#{call_session}_end_date")
-        next if session_start.blank? || session_start < Date.current + 4.days
-
-        existing_overrides[[group.id, call_session]] || CallSessionDateOverride.new(
-          admin_user: current_admin_user,
-          group: group,
-          call_session: call_session,
-          start_date: session_start,
-          end_date: session_end
-        )
-      end
-    end
-
-    overrides = overrides.sort_by do |override|
-      override.group.send("call#{override.call_session}_start_date") || override.start_date
-    end
+    slots = AdminUser::ListCallSessionSlotsService.new(admin_user: current_admin_user).call.slots
 
     render partial: 'admin/admin_user_can_send_automatic_sms_parameters/call_session_date_overrides',
-           locals: { overrides: overrides }
+           locals: { slots: slots, selected_sections: call_session_slots_selected_sections(params) }
   end
 
   page_action :toggle_automatic_sms, method: :post do

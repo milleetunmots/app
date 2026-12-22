@@ -141,4 +141,30 @@ RSpec.describe 'Admin - accès à la prise de RDV sans liste bêta', type: :requ
       expect { get "/admin/scheduled_calls/#{bintou_call.id}" }.to raise_error(ActiveRecord::RecordNotFound)
     end
   end
+
+  describe 'encart des SMS de RDV' do
+    [
+      [true, '/admin/dashboard', "Toutes les familles reçoivent un SMS automatique de prise de RDV avant chaque session d'appel.",
+       'Accéder aux réglages'],
+      [true, '/admin/reglages_de_rdv', "Toutes les familles reçoivent un SMS automatique de prise de RDV avant chaque session d'appel.",
+       'Désactiver les SMS de RDV'],
+      [false, '/admin/reglages_de_rdv', "Aucune famille ne reçoit de SMS automatique de prise de RDV avant chaque session d'appel.",
+       'Activer les SMS de RDV']
+    ].each do |enabled, path, text, button|
+      context "quand les SMS de RDV sont #{enabled ? 'activés' : 'désactivés'}, sur #{path}" do
+        it "affiche « #{text} » et le bouton « #{button} », sans style en ligne" do
+          caller_user = FactoryBot.create(:admin_user, user_role: 'caller', can_send_automatic_sms: enabled)
+          FactoryBot.create(:child).child_support.update!(supporter: caller_user)
+          sign_in caller_user
+
+          get path
+
+          panel = Capybara.string(response.body).find('.rdv-settings-panel')
+          expect(panel).to have_css('.rdv-settings-panel__text', exact_text: text)
+          expect(panel).to have_css('a.button', exact_text: button)
+          expect(panel).to have_no_css('[style]')
+        end
+      end
+    end
+  end
 end
