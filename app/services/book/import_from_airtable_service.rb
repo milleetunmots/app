@@ -20,9 +20,9 @@ class Book::ImportFromAirtableService
         ean: book['EAN'],
         title: book['Titre du livre'],
         # Array() : tous les livres n'ont pas de couverture renseignée
-        cover: Array(book['Photo de la couverture']).first,
+        cover: Array(book['Photo de la couverture']).find { |attachment| supported_image?(attachment) },
         # Le champ n'est pas renseigné pour tous les livres : Array(nil) => []
-        interior_photos: Array(book['Photos intérieures']),
+        interior_photos: Array(book['Photos intérieures']).select { |attachment| supported_image?(attachment) },
         modules: book['Modules']
       }
     end
@@ -54,6 +54,15 @@ class Book::ImportFromAirtableService
   end
 
   private
+
+  # Airtable accepte toute pièce jointe (vidéo, PDF…). Ce qui n'est pas une
+  # image acceptée par Book et Media::Image est écarté avant téléchargement :
+  # ce n'est pas une anomalie, et le signaler encombrerait Rollbar chaque nuit.
+  # Le type retenu est celui qu'annonce Airtable ; un fichier qui ment sur son
+  # type reste refusé par la validation et signalé.
+  def supported_image?(attachment)
+    Media::Image::CONTENT_TYPES.include?(attachment['type'])
+  end
 
   def retrieve_support_modules
     by_airtable_id = SupportModule.where(airtable_id: @modules).index_by(&:airtable_id)
