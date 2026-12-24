@@ -75,15 +75,18 @@
                           data-call-session="<%= slot[:call_session] %>"
                           data-session-start="<%= session_start.iso8601 %>"
                           data-session-end="<%= session_end&.iso8601 %>">
-                      <input type="date" class="call-session-override-start" value="<%= override.start_date&.iso8601 %>" min="<%= session_start.iso8601 %>" max="<%= override.end_date&.iso8601 || session_end&.iso8601 %>">
+
+                      <input type="date" class="call-session-override-start" value="<%= override.start_date&.iso8601 %>" min="<%= slot[:minimum_start_date].iso8601 %>" max="<%= override.end_date&.iso8601 || session_end&.iso8601 %>">
                       <span>&rarr;</span>
                       <input type="date" class="call-session-override-end" value="<%= override.end_date&.iso8601 %>" min="<%= override.start_date&.iso8601 || session_start.iso8601 %>" max="<%= session_end&.iso8601 %>">
-                      <a href="#"
-                         class="<%= ['reset-call-session-override', ('reset-call-session-override--persisted' if override.persisted?)].compact.join(' ') %>"
-                         title="Réinitialiser la plage de RDV"
-                         style="<%= 'display: none;' unless override_differs && session_end %>">
-                        <i class="fas fa-undo"></i>
-                      </a>
+                      <% if override.resettable? %>
+                        <a href="#"
+                           class="<%= ['reset-call-session-override', ('reset-call-session-override--persisted' if override.persisted?)].compact.join(' ') %>"
+                           title="Réinitialiser la plage de RDV"
+                           style="<%= 'display: none;' unless override_differs && session_end %>">
+                          <i class="fas fa-undo"></i>
+                        </a>
+                      <% end %>
                       <span class="call-session-override-status"></span>
                     </span>
                   <% end %>

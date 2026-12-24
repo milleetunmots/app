@@ -10,7 +10,7 @@ RSpec.describe Calendly::CreateOneOffEventTypeService do
     )
   end
   let(:parent) { FactoryBot.create(:parent, first_name: 'Chicot', last_name: 'Le') }
-  let(:group) { FactoryBot.create(:group, started_at: Date.current.next_occurring(:monday)) } # session à venir : plage de dates envoyée telle quelle
+  let(:group) { FactoryBot.create(:group, started_at: 1.week.from_now.to_date.next_occurring(:monday)) } # session à venir : plage de dates envoyée telle quelle
   let(:child) { FactoryBot.create(:child, parent1: parent, group: group, group_status: 'active') }
   let(:child_support) { child.child_support.tap { |cs| cs.update!(supporter: supporter) } }
   let(:call_session) { 0 }

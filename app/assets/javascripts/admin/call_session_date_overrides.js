@@ -14,6 +14,12 @@
     $status.text(text).addClass('call-session-override-status--error');
   };
 
+  var showErrors = function($container, xhr) {
+    var errors = (xhr.responseJSON && xhr.responseJSON.errors) || ['Erreur'];
+    setError($container, errors.join(', '));
+    toastr.error(errors.join(', '));
+  };
+
   var setResetPersisted = function($container, persisted) {
     $container.find('.reset-call-session-override').toggleClass('reset-call-session-override--persisted', persisted);
   };
@@ -83,9 +89,7 @@
       setAlert($container, true);
       toastr.success('Enregistré');
     }).fail(function(xhr) {
-      var errors = (xhr.responseJSON && xhr.responseJSON.errors) || ['Erreur'];
-      setError($container, errors.join(', '));
-      toastr.error(errors.join(', '));
+      showErrors($container, xhr);
     });
   };
 
@@ -95,10 +99,6 @@
     var sessionStart = $container.data('sessionStart');
     var sessionEnd = $container.data('sessionEnd');
 
-    $start.val(sessionStart).attr('max', sessionEnd);
-    $end.val(sessionEnd).attr('min', sessionStart);
-    updateResetVisibility($container);
-    updateDates($container);
     $.ajax({
       url: resetUrl,
       type: 'DELETE',
@@ -109,11 +109,15 @@
         call_session: $container.data('callSession')
       }
     }).done(function() {
-      toastr.success('Réinitialisé');
+      $start.val(sessionStart).attr('max', sessionEnd);
+      $end.val(sessionEnd).attr('min', sessionStart);
+      updateResetVisibility($container);
+      updateDates($container);
       setResetPersisted($container, false);
       setAlert($container, false);
-    }).fail(function() {
-      setError($container, 'Erreur');
+      toastr.success('Réinitialisé');
+    }).fail(function(xhr) {
+      showErrors($container, xhr);
     });
   };
 

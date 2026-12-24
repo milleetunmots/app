@@ -27,7 +27,10 @@ ActiveAdmin.register_page 'Réglages de RDV' do
     override.start_date = params[:start_date]
     override.end_date = params[:end_date]
 
-    if override.save
+    if override.locked?
+      message = "Cette plage de RDV n'est plus modifiable : sa date limite est dépassée."
+      render json: { ok: false, errors: [message] }, status: :unprocessable_entity
+    elsif override.save
       render json: { ok: true, id: override.id }
     else
       render json: { ok: false, errors: override.errors.full_messages }, status: :unprocessable_entity
@@ -41,7 +44,14 @@ ActiveAdmin.register_page 'Réglages de RDV' do
       call_session: params[:call_session].to_i
     )
     scope.each { |override| authorize! :manage, override }
-    scope.destroy_all
-    render json: { ok: true }
+
+    if scope.all?(&:resettable?)
+      scope.destroy_all
+      render json: { ok: true }
+    else
+      minimum = CallSessionDateOverride.minimum_start_date.strftime('%d/%m/%Y')
+      message = "La plage de RDV ne peut plus être réinitialisée : la session d'appel commence avant le #{minimum}."
+      render json: { ok: false, errors: [message] }, status: :unprocessable_entity
+    end
   end
 end

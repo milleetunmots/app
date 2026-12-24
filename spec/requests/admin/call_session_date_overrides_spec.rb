@@ -210,7 +210,7 @@ RSpec.describe 'Réglages de RDV - sessions et plages', type: :request do
       3.times do
         FactoryBot.create(:child, group: group, group_status: 'active').child_support.update!(supporter: caller_user)
       end
-      FactoryBot.create(:call_session_date_override, admin_user: caller_user, group: group, call_session: 0,
+      FactoryBot.create(:call_session_date_override, :saved_earlier, admin_user: caller_user, group: group, call_session: 0,
                                                      start_date: Date.new(2026, 11, 17), end_date: Date.new(2026, 11, 29))
       sign_in caller_user
 
@@ -321,24 +321,175 @@ RSpec.describe 'Réglages de RDV - sessions et plages', type: :request do
     end
   end
 
-  context 'le 13/11/2026, quand une plage du 17/11/2026 au 29/11/2026 est avancée au 14/11/2026' do
-    it 'bloque la plage au rechargement' do
+  [
+    ['2026-11-14', :unprocessable_entity, Date.new(2026, 11, 23), '20/11/2026'],
+    ['2026-11-16', :unprocessable_entity, Date.new(2026, 11, 23), '20/11/2026'],
+    ['2026-11-17', :ok, Date.new(2026, 11, 17), '14/11/2026']
+  ].each do |start_date, status, saved_start_date, sms_date|
+    context "le 13/11/2026, quand une plage du 23/11/2026 au 29/11/2026 est avancée au #{Date.parse(start_date).strftime('%d/%m/%Y')}" do
+      it(status == :ok ? 'enregistre la plage, encore modifiable' : 'refuse la plage avec la première date possible') do
+        travel_to Date.new(2026, 11, 13)
+        caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
+        group = FactoryBot.create(:group)
+        group.update!(call0_start_date: Date.new(2026, 11, 9), call0_end_date: Date.new(2026, 11, 29))
+        FactoryBot.create(:child, group: group, group_status: 'active').child_support.update!(supporter: caller_user)
+        override = FactoryBot.create(:call_session_date_override, admin_user: caller_user, group: group, call_session: 0,
+                                                                  start_date: Date.new(2026, 11, 23), end_date: Date.new(2026, 11, 29))
+        sign_in caller_user
+
+        post '/admin/reglages_de_rdv/upsert_call_session_date_override',
+             params: { group_id: group.id, call_session: 0, start_date: start_date, end_date: '2026-11-29' }
+
+        expect(response).to have_http_status(status)
+        expect(response.parsed_body['errors'])
+          .to eq(status == :ok ? nil : ['La plage de RDV ne peut pas commencer avant le 17/11/2026.'])
+        expect(override.reload.start_date).to eq(saved_start_date)
+
+        get '/admin/reglages_de_rdv'
+
+        row = row_for(group, 0)
+        expect(row).to have_css('input.call-session-override-start')
+        expect(row).to have_text("Prévu le #{sms_date}")
+      end
+    end
+  end
+
+  [
+    ['change la fin', '2026-11-16', '2026-11-25'],
+    ['repousse le début', '2026-11-20', '2026-11-29']
+  ].each do |change, start_date, end_date|
+    context "quand une requête directe #{change} d’une plage bloquée" do
+      it 'refuse la modification et garde la plage enregistrée' do
+        travel_to Date.new(2026, 11, 13)
+        caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
+        group = FactoryBot.create(:group)
+        group.update!(call0_start_date: Date.new(2026, 11, 9), call0_end_date: Date.new(2026, 11, 29))
+        override = FactoryBot.create(:call_session_date_override, :saved_earlier, admin_user: caller_user, group: group, call_session: 0,
+                                                                                  start_date: Date.new(2026, 11, 16),
+                                                                                  end_date: Date.new(2026, 11, 29))
+        sign_in caller_user
+
+        post '/admin/reglages_de_rdv/upsert_call_session_date_override',
+             params: { group_id: group.id, call_session: 0, start_date: start_date, end_date: end_date }
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['errors']).to eq(["Cette plage de RDV n'est plus modifiable : sa date limite est dépassée."])
+        expect(override.reload).to have_attributes(start_date: Date.new(2026, 11, 16), end_date: Date.new(2026, 11, 29))
+      end
+    end
+  end
+
+  context 'quand une requête directe personnalise une session dont la plage par défaut est bloquée' do
+    it "refuse la modification et n'enregistre aucune plage" do
+      travel_to Date.new(2026, 11, 13)
+      caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
+      group = FactoryBot.create(:group)
+      group.update!(call0_start_date: Date.new(2026, 11, 9), call0_end_date: Date.new(2026, 11, 29))
+      sign_in caller_user
+
+      post '/admin/reglages_de_rdv/upsert_call_session_date_override',
+           params: { group_id: group.id, call_session: 0, start_date: '2026-11-20', end_date: '2026-11-29' }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(CallSessionDateOverride.where(group: group)).to be_empty
+    end
+  end
+
+  [
+    [Date.new(2026, 11, 9), '2026-11-17'],
+    [Date.new(2026, 11, 17), '2026-11-17'],
+    [Date.new(2026, 11, 30), '2026-11-30']
+  ].each do |session_start, first_day|
+    context "le 13/11/2026, pour une session qui commence le #{session_start.strftime('%d/%m/%Y')}" do
+      it "propose un début de plage à partir du #{Date.parse(first_day).strftime('%d/%m/%Y')}" do
+        travel_to Date.new(2026, 11, 13)
+        caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
+        group = FactoryBot.create(:group)
+        group.update!(call0_start_date: session_start, call0_end_date: Date.new(2026, 12, 20))
+        FactoryBot.create(:child, group: group, group_status: 'active').child_support.update!(supporter: caller_user)
+        FactoryBot.create(:call_session_date_override, admin_user: caller_user, group: group, call_session: 0,
+                                                       start_date: Date.new(2026, 12, 5), end_date: Date.new(2026, 12, 20))
+        sign_in caller_user
+
+        get '/admin/reglages_de_rdv'
+
+        expect(row_for(group, 0).find('input.call-session-override-start')[:min]).to eq(first_day)
+      end
+    end
+  end
+
+  [
+    [Date.new(2026, 11, 16), false],
+    [Date.new(2026, 11, 17), true]
+  ].each do |session_start, resettable|
+    context "le 13/11/2026, pour une plage personnalisée d’une session qui commence le #{session_start.strftime('%d/%m/%Y')}" do
+      it(resettable ? "affiche l'icône de réinitialisation" : "n'affiche pas l'icône de réinitialisation") do
+        travel_to Date.new(2026, 11, 13)
+        caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
+        group = FactoryBot.create(:group)
+        group.update!(call0_start_date: session_start, call0_end_date: Date.new(2026, 12, 20))
+        FactoryBot.create(:child, group: group, group_status: 'active').child_support.update!(supporter: caller_user)
+        FactoryBot.create(:call_session_date_override, admin_user: caller_user, group: group, call_session: 0,
+                                                       start_date: Date.new(2026, 12, 5), end_date: Date.new(2026, 12, 20))
+        sign_in caller_user
+
+        get '/admin/reglages_de_rdv'
+
+        row = row_for(group, 0)
+        expect(row).to have_css('input.call-session-override-start')
+        expect(row.has_css?('a.reset-call-session-override')).to be(resettable)
+      end
+    end
+  end
+
+  context 'le 13/11/2026, quand la plage d’une session commencée le 09/11/2026 est modifiée' do
+    it 'enregistre la plage, toujours sans icône de réinitialisation' do
       travel_to Date.new(2026, 11, 13)
       caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
       group = FactoryBot.create(:group)
       group.update!(call0_start_date: Date.new(2026, 11, 9), call0_end_date: Date.new(2026, 11, 29))
       FactoryBot.create(:child, group: group, group_status: 'active').child_support.update!(supporter: caller_user)
       FactoryBot.create(:call_session_date_override, admin_user: caller_user, group: group, call_session: 0,
-                                                     start_date: Date.new(2026, 11, 17), end_date: Date.new(2026, 11, 29))
+                                                     start_date: Date.new(2026, 11, 23), end_date: Date.new(2026, 11, 29))
       sign_in caller_user
 
       post '/admin/reglages_de_rdv/upsert_call_session_date_override',
-           params: { group_id: group.id, call_session: 0, start_date: '2026-11-14', end_date: '2026-11-29' }
+           params: { group_id: group.id, call_session: 0, start_date: '2026-11-20', end_date: '2026-11-29' }
+      expect(response).to have_http_status(:ok)
       get '/admin/reglages_de_rdv'
 
-      row = row_for(group, 0)
-      expect(row).to have_css('.call-session-override-locked-range', text: '14/11/2026 → 29/11/2026')
-      expect(row).to have_no_css('input.call-session-override-start')
+      expect(row_for(group, 0)).to have_no_css('a.reset-call-session-override', visible: :all)
+    end
+  end
+
+  context 'le 13/11/2026, quand la réinitialisation ramènerait la plage au 16/11/2026' do
+    it 'refuse la réinitialisation avec un message et garde la plage enregistrée' do
+      travel_to Date.new(2026, 11, 13)
+      caller_user = FactoryBot.create(:admin_user, user_role: 'caller')
+      group = FactoryBot.create(:group)
+      group.update!(call0_start_date: Date.new(2026, 11, 16), call0_end_date: Date.new(2026, 12, 6))
+      override = FactoryBot.create(:call_session_date_override, admin_user: caller_user, group: group, call_session: 0,
+                                                                start_date: Date.new(2026, 11, 23), end_date: Date.new(2026, 12, 6))
+      sign_in caller_user
+
+      delete '/admin/reglages_de_rdv/reset_call_session_date_override', params: { group_id: group.id, call_session: 0 }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['errors'])
+        .to eq(["La plage de RDV ne peut plus être réinitialisée : la session d'appel commence avant le 17/11/2026."])
+      expect(CallSessionDateOverride.find(override.id))
+        .to have_attributes(start_date: Date.new(2026, 11, 23), end_date: Date.new(2026, 12, 6))
+    end
+  end
+
+  context "quand la cohorte n'existe pas" do
+    it 'refuse la plage' do
+      sign_in FactoryBot.create(:admin_user, user_role: 'caller')
+
+      post '/admin/reglages_de_rdv/upsert_call_session_date_override',
+           params: { group_id: 0, call_session: 0, start_date: '2026-11-20', end_date: '2026-11-29' }
+
+      expect(response).to have_http_status(:unprocessable_entity)
     end
   end
 

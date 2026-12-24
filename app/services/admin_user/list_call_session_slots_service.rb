@@ -50,6 +50,7 @@ class AdminUser
       {
         group: group, call_session: call_session, session_start_date: start_date, session_end_date: end_date,
         override: override, section: section_for(start_date, end_date),
+        minimum_start_date: [start_date, CallSessionDateOverride.minimum_start_date].max,
         deadline: sms_date - 1.day, sms_date: sms_date, locked: @date >= sms_date,
         alert_days: (session_alert_days(start_date) if @date < sms_date),
         families_count: families_counts.fetch(group.id, 0),
@@ -77,7 +78,7 @@ class AdminUser
     end
 
     def saved_overrides
-      @saved_overrides ||= CallSessionDateOverride.where(admin_user: @admin_user, group_id: group_ids)
+      @saved_overrides ||= CallSessionDateOverride.includes(:group).where(admin_user: @admin_user, group_id: group_ids)
                                                   .index_by { |override| [override.group_id, override.call_session] }
     end
 
