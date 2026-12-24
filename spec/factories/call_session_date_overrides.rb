@@ -29,5 +29,10 @@ FactoryBot.define do
     call_session { 0 }
     start_date { group.send(:"call#{call_session}_start_date") + 1.day }
     end_date { group.send(:"call#{call_session}_end_date") - 1.day }
+
+    # Plage enregistrée un jour où son début était encore autorisé.
+    trait :saved_earlier do
+      to_create { |override| override.save!(validate: false) }
+    end
   end
 end

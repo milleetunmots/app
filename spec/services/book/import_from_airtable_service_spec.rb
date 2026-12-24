@@ -325,32 +325,34 @@ RSpec.describe Book::ImportFromAirtableService do
     end
 
     # R1 — attach ne lève pas quand la validation échoue, il renvoie false.
-    # Sans contrôle du retour, la photo disparaît sans la moindre trace.
-    it 'consigne une erreur quand le type de contenu est refusé' do
-      stub_request(:get, photo_url('doc.pdf')).to_return(status: 200, body: '%PDF-1.4 faux')
-      pdf = { 'filename' => 'doc.pdf', 'url' => photo_url('doc.pdf'),
-              'type' => 'application/pdf', 'size' => 13 }
-      stub_airtable(['recAAA'], interior_photos: [pdf])
+    # Sans contrôle du retour, la photo disparaît sans la moindre trace. Le cas
+    # reste possible quand Airtable annonce une image mais sert autre chose :
+    # ActiveStorage déduit le type des octets reçus.
+    it "consigne une erreur quand le fichier servi n'est pas l'image annoncée" do
+      stub_request(:get, photo_url('fausse.jpg')).to_return(status: 200, body: '%PDF-1.4 faux')
+      fake = { 'filename' => 'fausse.jpg', 'url' => photo_url('fausse.jpg'),
+               'type' => 'image/jpeg', 'size' => 13 }
+      stub_airtable(['recAAA'], interior_photos: [fake])
 
       service = described_class.new.call
 
       expect(service.errors[:interior_photos].size).to eq(1)
-      expect(service.errors[:interior_photos].first).to include('doc.pdf')
+      expect(service.errors[:interior_photos].first).to include('fausse.jpg')
       expect(book.reload.interior_photos).to be_empty
     end
 
     # Une photo refusée reste en attente sur le livre : elle ne doit pas
     # entraîner l'échec des photos suivantes, valides, du même livre.
     it 'rattache les photos valides qui suivent une photo refusée' do
-      stub_request(:get, photo_url('doc.pdf')).to_return(status: 200, body: '%PDF-1.4 faux')
-      pdf = { 'filename' => 'doc.pdf', 'url' => photo_url('doc.pdf'),
-              'type' => 'application/pdf', 'size' => 13 }
-      stub_airtable(['recAAA'], interior_photos: [pdf, airtable_photo('a.jpg'), airtable_photo('b.jpg')])
+      stub_request(:get, photo_url('fausse.jpg')).to_return(status: 200, body: '%PDF-1.4 faux')
+      fake = { 'filename' => 'fausse.jpg', 'url' => photo_url('fausse.jpg'),
+               'type' => 'image/jpeg', 'size' => 13 }
+      stub_airtable(['recAAA'], interior_photos: [fake, airtable_photo('a.jpg'), airtable_photo('b.jpg')])
 
       service = described_class.new.call
 
       expect(service.errors[:interior_photos].size).to eq(1)
-      expect(service.errors[:interior_photos].first).to include('doc.pdf')
+      expect(service.errors[:interior_photos].first).to include('fausse.jpg')
       expect(attached_filenames(book)).to contain_exactly('a.jpg', 'b.jpg')
     end
 
@@ -377,6 +379,62 @@ RSpec.describe Book::ImportFromAirtableService do
 
       expect(service.errors[:interior_photos].size).to eq(1)
       expect(book.reload.interior_photos).to be_empty
+    end
+  end
+
+  # Airtable accepte toute pièce jointe : une vidéo ou un PDF déposé parmi les
+  # photos n'est pas une anomalie à remonter sur Rollbar, il est simplement ignoré.
+  describe 'contenus non pris en charge' do
+    def unsupported_attachment(filename, type)
+      { 'filename' => filename, 'url' => photo_url(filename), 'type' => type, 'size' => 42 }
+    end
+
+    it 'ignore sans erreur une vidéo parmi les photos intérieures' do
+      video = unsupported_attachment('lecture.mp4', 'video/mp4')
+      stub_airtable(['recAAA'], interior_photos: [video, airtable_photo('interieur-1.jpg')])
+
+      service = described_class.new.call
+
+      expect(service.errors[:interior_photos]).to be_empty
+      expect(attached_filenames(book)).to contain_exactly('interieur-1.jpg')
+    end
+
+    it 'ignore sans erreur un document parmi les photos intérieures' do
+      pdf = unsupported_attachment('doc.pdf', 'application/pdf')
+      stub_airtable(['recAAA'], interior_photos: [pdf])
+
+      service = described_class.new.call
+
+      expect(service.errors[:interior_photos]).to be_empty
+      expect(book.reload.interior_photos).to be_empty
+    end
+
+    it 'ne télécharge pas un contenu non pris en charge' do
+      stub_airtable(['recAAA'], interior_photos: [unsupported_attachment('lecture.mp4', 'video/mp4')])
+
+      described_class.new.call
+
+      expect(a_request(:get, photo_url('lecture.mp4'))).not_to have_been_made
+    end
+
+    it 'ignore sans erreur une couverture vidéo' do
+      stub_airtable(['recAAA'], cover: [unsupported_attachment('bande-annonce.mp4', 'video/mp4')])
+
+      service = described_class.new.call
+
+      expect(service.errors[:cover]).to be_empty
+      expect(book.reload.media).to be_nil
+    end
+
+    it 'retient la première image quand la couverture commence par une vidéo' do
+      stub_airtable(['recAAA'], cover: [unsupported_attachment('bande-annonce.mp4', 'video/mp4'),
+                                        { 'filename' => 'couverture.jpg', 'url' => cover_url,
+                                          'type' => 'image/jpeg' }])
+
+      service = described_class.new.call
+
+      expect(service.errors[:cover]).to be_empty
+      expect(book.reload.media.name).to eq('couverture.jpg')
     end
   end
 

@@ -25,7 +25,7 @@
 require "rails_helper"
 
 RSpec.describe CallSessionDateOverride, type: :model do
-  let(:group) { FactoryBot.create(:group) }
+  let(:group) { FactoryBot.create(:group, started_at: 1.week.from_now.to_date.next_occurring(:monday)) }
   let(:admin_user) { FactoryBot.create(:admin_user) }
 
   subject { FactoryBot.create(:call_session_date_override, admin_user: admin_user, group: group) }
@@ -136,6 +136,34 @@ RSpec.describe CallSessionDateOverride, type: :model do
       )
 
       expect(override).not_to be_valid
+    end
+  end
+
+  describe ".minimum_start_date" do
+    it "laisse un jour entre aujourd'hui et l'envoi du SMS de prise de RDV" do
+      travel_to Time.zone.local(2026, 11, 13, 0, 30)
+
+      expect(described_class.minimum_start_date).to eq(Date.new(2026, 11, 17))
+    end
+  end
+
+  describe "début de plage au plus tôt à J+4" do
+    [
+      [Date.new(2026, 11, 16), ["La plage de RDV ne peut pas commencer avant le 17/11/2026."]],
+      [Date.new(2026, 11, 17), []]
+    ].each do |start_date, messages|
+      context "le 13/11/2026, avec un début au #{start_date.strftime('%d/%m/%Y')}" do
+        it(messages.empty? ? "accepte la plage" : "refuse la plage avec la première date possible") do
+          travel_to Date.new(2026, 11, 13)
+          group.update!(call0_start_date: Date.new(2026, 11, 9), call0_end_date: Date.new(2026, 11, 29))
+          override = FactoryBot.build(:call_session_date_override, admin_user: admin_user, group: group,
+                                                                   start_date: start_date, end_date: Date.new(2026, 11, 29))
+
+          override.validate
+
+          expect(override.errors[:base]).to eq(messages)
+        end
+      end
     end
   end
 

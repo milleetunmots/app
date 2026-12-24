@@ -113,4 +113,54 @@ RSpec.describe Events::TextMessage, type: :model do
       expect(sent?).to be(false)
     end
   end
+
+  describe '#spot_hit_status_regression?' do
+    def message(status)
+      FactoryBot.build_stubbed(:text_message, spot_hit_status: status)
+    end
+
+    it 'vrai pour « Envoyé » reçu après « Livré »' do
+      expect(message(1).spot_hit_status_regression?(2)).to be(true)
+    end
+
+    it 'faux pour « Échec » reçu après « Envoyé »' do
+      expect(message(2).spot_hit_status_regression?(4)).to be(false)
+    end
+
+    it 'faux pour « Livré » reçu après « En attente »' do
+      expect(message(0).spot_hit_status_regression?(1)).to be(false)
+    end
+
+    it 'faux pour un message sans statut' do
+      expect(message(nil).spot_hit_status_regression?(3)).to be(false)
+    end
+  end
+
+  describe '#advance_spot_hit_status!' do
+    let(:text_message) { FactoryBot.create(:text_message, spot_hit_status: 2) }
+
+    it 'applique un statut plus avancé' do
+      text_message.advance_spot_hit_status!(1)
+
+      expect(text_message.reload.spot_hit_status).to eq(1)
+    end
+
+    it 'ignore un statut moins avancé' do
+      text_message.update!(spot_hit_status: 1)
+
+      text_message.advance_spot_hit_status!(2)
+
+      expect(text_message.reload.spot_hit_status).to eq(1)
+    end
+
+    # Deux accusés du même destinataire traités en parallèle : le statut lu doit
+    # être celui de la base, pas celui chargé avant que l'autre thread écrive.
+    it 'compare au statut en base, pas à celui chargé en mémoire' do
+      Events::TextMessage.where(id: text_message.id).update_all(spot_hit_status: 1)
+
+      text_message.advance_spot_hit_status!(3)
+
+      expect(text_message.reload.spot_hit_status).to eq(1)
+    end
+  end
 end

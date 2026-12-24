@@ -16,6 +16,9 @@
     remove_unprogrammed_job:
       cron: '0 4 * * *'
       class: Events::TextMessage::RemoveUnprogrammedJob
+    reconcile_sms_campaigns_job:
+      cron: '30 4 * * *' # tous les jours à 4h30, rattrapage des accusés SMS perdus (un appel DLR par campagne)
+      class: Events::TextMessage::ReconcileSmsCampaignsJob
     import_bubble_models_job:
       cron: '0 5 * * *'
       class: Bubble::ImportModelsJob

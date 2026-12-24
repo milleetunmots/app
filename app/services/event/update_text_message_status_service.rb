@@ -1,71 +1,46 @@
+# Applique un accusé de réception SMS de Spot Hit.
+#
+# Une campagne Spot Hit porte un seul `id_message`, partagé par un event par
+# parent destinataire. Spot Hit envoie un accusé par destinataire, avec son
+# `numero` : seul l'event de ce destinataire change. La campagne n'est jamais
+# relue en entier ici ; les accusés perdus sont rattrapés une fois par campagne
+# par Events::TextMessage::ReconcileSmsCampaignsJob.
 class Event::UpdateTextMessageStatusService
 
-  include JsonResponseConcern
+  # 0 En attente, 1 Livré, 2 Envoyé, 3 En cours, 4 Échec, 5 Expiré.
+  SMS_STATUSES = (0..5)
 
-  def initialize(message_id_from_spot_hit:, status:)
-    @message_id_from_spot_hit = message_id_from_spot_hit
-    @status = status
+  def initialize(message_id_from_spot_hit:, status:, phone_number: nil)
+    @message_id = message_id_from_spot_hit
+    @raw_status = status
+    @phone_number = phone_number
   end
 
   def call
-    is_campaign_id = check_message_id_from_spot_hit(@message_id_from_spot_hit)
-    if is_campaign_id
-      update_all_text_messages_of_campaign(@message_id_from_spot_hit)
-    else
-      update_text_message(@message_id_from_spot_hit, @status)
+    status = Integer(@raw_status.to_s, exception: false)
+    unless SMS_STATUSES.cover?(status)
+      Rollbar.error('Event::UpdateTextMessageStatusService: statut inconnu', message_id: @message_id, status: @raw_status)
+      return
     end
+
+    text_messages.each { |text_message| text_message.advance_spot_hit_status!(status) }
   end
 
   private
 
-  def check_message_id_from_spot_hit(id)
-    Events::TextMessage.where(spot_hit_message_id: id).count > 1
+  def text_messages
+    campaign_messages = Events::TextMessage.sent_by_app_text_messages.where(spot_hit_message_id: @message_id)
+    return single_recipient_messages(campaign_messages) if @phone_number.blank?
+
+    phone = Phonelib.parse(@phone_number).e164
+    messages = campaign_messages.where(related_type: 'Parent', related_id: Parent.where(phone_number: phone).select(:id)).to_a
+    Rollbar.error('Event::UpdateTextMessageStatusService: destinataire introuvable dans la campagne', message_id: @message_id, phone_number: phone) if messages.empty? && campaign_messages.exists?
+    messages
   end
 
-  def update_all_text_messages_of_campaign(campaign_id)
-    uri = URI("https://www.spot-hit.fr/api/dlr")
-    form = {
-      "key" => ENV["SPOT_HIT_API_KEY"],
-      "id" => campaign_id
-    }
-    response = HTTP.post(uri, form: form)
-    @receipts = parse_json_response(response)
-
-    # sans liste de reçus fiable, on ne touche à aucun statut
-    return unless usable_receipts?(response, campaign_id)
-
-    result = @receipts.map { |receipt| {phone_number: receipt[0], status: receipt[1] } }
-
-    Events::TextMessage.where(spot_hit_message_id: campaign_id).each do |message|
-      receipt = result.find { |item| message.related.present? && item[:phone_number] == message.related.phone_number }
-
-      receipt.nil? ? message.update!(spot_hit_status: 4): message.update!(spot_hit_status: receipt[:status])
-    end
+  # Sans numéro, l'accusé ne désigne un event que si la campagne n'en a qu'un.
+  def single_recipient_messages(campaign_messages)
+    messages = campaign_messages.limit(2).to_a
+    messages.one? ? messages : []
   end
-
-  # Un corps vide (`{}` ou `[]`) n'est pas une liste de reçus « tous en échec » :
-  # c'est le cas normal d'une campagne pas encore distribuée. On l'écarte au même
-  # titre qu'une réponse illisible, sans quoi le fallback `spot_hit_status: 4`
-  # plus haut basculerait toute la campagne en échec.
-  #
-  # L'API DLR renvoie ses reçus sous forme de tableau (`[[numéro, statut, ...], ...]`)
-  # et non d'objet : les deux formes alimentent le `map` plus haut, seul l'objet
-  # peut porter une clé `erreurs`.
-  def usable_receipts?(response, campaign_id)
-    return true if @receipts.is_a?(Array) && @receipts.present?
-    return true if @receipts.is_a?(Hash) && @receipts.present? && !@receipts.key?('erreurs')
-
-    Rollbar.error(
-      'Event::UpdateTextMessageStatusService: réponse DLR inexploitable',
-      campaign_id: campaign_id,
-      response: json_error_message(response, @receipts)
-    )
-    false
-  end
-
-  def update_text_message(message_id, status)
-    Events::TextMessage.find_by(spot_hit_message_id: message_id)&.update!(spot_hit_status: status)
-  end
-
 end
-

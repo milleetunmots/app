@@ -3,86 +3,111 @@
      data-reset-url="<%= admin_reglages_de_rdv_reset_call_session_date_override_path %>">
   <h3>Plages de RDV par session d'appel</h3>
   <div class="panel_contents">
-    <div style="display: flex; align-items: center; margin-bottom: 12px;">
-      <span class="txt-grey" style="font-weight: 500; margin-right: 8px;">Sessions à venir</span>
-      <span class="status_tag"><%= overrides.size %></span>
+    <div class="call-session-slots-filters">
+      <% AdminUser::ListCallSessionSlotsService::SECTIONS.each do |section| %>
+        <%= call_session_slots_filter_link(section, selected_sections, slots) %>
+      <% end %>
+      <span class="call-session-slots-filters__default">Par défaut : sessions en cours et à venir</span>
     </div>
 
-    <% if overrides.empty? %>
-      <p class="txt-grey">Aucune session d'appel à venir pour le moment.</p>
-    <% else %>
-      <table class="index_table">
-        <thead>
-          <tr>
-            <th>Session d'appel</th>
-            <th>Familles</th>
-            <th>Session</th>
-            <th>Plage de RDV</th>
-            <th>Modifiable jusqu'au</th>
-            <th>SMS prévu le</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% overrides.each do |override| %>
-            <% group = override.group %>
-            <% session_start = group.send("call#{override.call_session}_start_date") %>
-            <% session_end = group.send("call#{override.call_session}_end_date") %>
-            <% families_count = ChildSupport.in_group(group.id).all_supported_by(current_admin_user.id).distinct.count %>
-            <% deadline = session_start ? session_start - 4.days : nil %>
-            <% alert = deadline && (deadline - Date.current).to_i < 8 %>
-            <%# État de la ligne en classes, mises à jour par call_session_date_overrides.js
-                (couleurs dans admin/call_session_date_overrides.sass) %>
-            <% border_state = if override.persisted?
-                                'call-session-override-border--persisted'
-                              elsif alert
-                                'call-session-override-border--alert'
-                              end %>
+    <% if call_session_slots_nothing_displayed?(selected_sections, slots) %>
+      <p class="txt-grey">Aucune session d'appel pour le moment.</p>
+    <% end %>
+
+    <% call_session_slots_displayed_sections(selected_sections).each do |section| %>
+      <% section_slots = call_session_slots_for(section, slots) %>
+      <% next if section_slots.empty? %>
+      <section class="call-session-slots-section" data-section="<%= section %>">
+        <h4 class="call-session-slots-section__title">
+          <%= call_session_slots_section_title(section) %>
+          <span class="call-session-slots-section__count"><%= section_slots.size %></span>
+        </h4>
+        <% if call_session_slots_section_hint(section) %>
+          <p class="call-session-slots-section__hint"><%= call_session_slots_section_hint(section) %></p>
+        <% end %>
+
+        <table class="index_table">
+          <thead>
             <tr>
-              <td class="<%= ['call-session-override-border', border_state].compact.join(' ') %>" data-alert="<%= alert %>">Appel <%= override.call_session %> - <%= group.name %></td>
-              <td>
-                <% if families_count.positive? %>
-                  <%= link_to families_count, admin_child_supports_path(scope: 'mine', q: { group_id_in: [group.id] }), target: '_blank', style: 'font-weight: bold; text-decoration: underline;' %>
-                <% else %>
-                  <span class="txt-grey" title="Nombre de familles estimé, d'après tes souhaits de positionnement"><%= current_admin_user.group_subscriptions[group.id.to_s] || 0 %></span>
-                <% end %>
-              </td>
-              <td>
-                <% if session_start && session_end %>
-                  <%= session_start.strftime('%d/%m/%Y') %> &rarr; <%= session_end.strftime('%d/%m/%Y') %>
-                <% end %>
-              </td>
-              <td>
-                <% override_differs = (override.start_date != session_start) || (override.end_date != session_end) %>
-                <span class="call-session-override-range"
-                      data-group-id="<%= group.id %>"
-                      data-call-session="<%= override.call_session %>"
-                      data-session-start="<%= session_start&.iso8601 %>"
-                      data-session-end="<%= session_end&.iso8601 %>"
-                      style="display: inline-flex; align-items: center; gap: 6px;">
-                  <input type="date" class="call-session-override-start" value="<%= override.start_date&.iso8601 %>" min="<%= session_start&.iso8601 %>" max="<%= override.end_date&.iso8601 || session_end&.iso8601 %>">
-                  <span>&rarr;</span>
-                  <input type="date" class="call-session-override-end" value="<%= override.end_date&.iso8601 %>" min="<%= override.start_date&.iso8601 || session_start&.iso8601 %>" max="<%= session_end&.iso8601 %>">
-                  <a href="#"
-                     class="<%= ['reset-call-session-override', ('reset-call-session-override--persisted' if override.persisted?)].compact.join(' ') %>"
-                     title="Réinitialiser la plage de RDV"
-                     style="<%= 'display: none;' unless override_differs && session_start && session_end %>">
-                    <i class="fas fa-undo"></i>
-                  </a>
-                  <span class="call-session-override-status"></span>
-                </span>
-              </td>
-              <td>
-                <strong class="<%= ['call-session-override-modification-deadline', ('call-session-override-modification-deadline--alert' if alert && !override.persisted?)].compact.join(' ') %>"><%= deadline&.strftime('%d/%m/%Y') %></strong>
-              </td>
-              <td>
-                <% if override.start_date %>
-                  <span class="call-session-override-sms-date txt-grey"><%= (override.start_date - 3.days).strftime('%d/%m/%Y') %></span>
-                <% end %>
-              </td>
+              <th>Statut</th>
+              <th>Session d'appel</th>
+              <th>Familles</th>
+              <th>Session</th>
+              <th>Plage de RDV</th>
+              <th>Modifiable jusqu'au</th>
+              <th>SMS</th>
             </tr>
-          <% end %>
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            <% section_slots.each do |slot| %>
+              <% group = slot[:group] %>
+              <% override = slot[:override] %>
+              <% session_start = slot[:session_start_date] %>
+              <% session_end = slot[:session_end_date] %>
+              <% deadline = slot[:deadline] %>
+              <% session_alert_label = call_session_slots_alert_label(slot) %>
+              <% alert_label = session_alert_label unless override.persisted? %>
+              <tr class="<%= 'call-session-override-row--alert' if alert_label %>" data-session-alert-label="<%= session_alert_label %>">
+                <td><%= call_session_slots_section_tag(section) %></td>
+                <td>Appel <%= slot[:call_session] %> - <%= group.name %></td>
+                <td>
+                  <% if slot[:families_count].positive? %>
+                    <%= link_to slot[:families_count], admin_child_supports_path(scope: 'mine', q: { group_id_in: [group.id] }), target: '_blank', class: 'call-session-slots-families-link' %>
+                  <% else %>
+                    <span class="txt-grey" title="Nombre de familles estimé, d'après tes souhaits de positionnement"><%= slot[:estimated_families_count] %></span>
+                  <% end %>
+                </td>
+                <td>
+                  <% if session_end %>
+                    <%= session_start.strftime('%d/%m/%Y') %> &rarr; <%= session_end.strftime('%d/%m/%Y') %>
+                  <% end %>
+                </td>
+                <td>
+                  <% if slot[:locked] %>
+                    <span class="call-session-override-locked-range" title="Plage non modifiable à partir du jour d'envoi du SMS de prise de RDV">
+                      <i class="fas fa-lock"></i>
+                      <%= override.start_date.strftime('%d/%m/%Y') %> &rarr; <%= override.end_date&.strftime('%d/%m/%Y') %>
+                    </span>
+                  <% else %>
+                    <% override_differs = (override.start_date != session_start) || (override.end_date != session_end) %>
+                    <span class="call-session-override-range"
+                          data-group-id="<%= group.id %>"
+                          data-call-session="<%= slot[:call_session] %>"
+                          data-session-start="<%= session_start.iso8601 %>"
+                          data-session-end="<%= session_end&.iso8601 %>">
+
+                      <input type="date" class="call-session-override-start" value="<%= override.start_date&.iso8601 %>" min="<%= slot[:minimum_start_date].iso8601 %>" max="<%= override.end_date&.iso8601 || session_end&.iso8601 %>">
+                      <span>&rarr;</span>
+                      <input type="date" class="call-session-override-end" value="<%= override.end_date&.iso8601 %>" min="<%= override.start_date&.iso8601 || session_start.iso8601 %>" max="<%= session_end&.iso8601 %>">
+                      <% if override.resettable? %>
+                        <a href="#"
+                           class="<%= ['reset-call-session-override', ('reset-call-session-override--persisted' if override.persisted?)].compact.join(' ') %>"
+                           title="Réinitialiser la plage de RDV"
+                           style="<%= 'display: none;' unless override_differs && session_end %>">
+                          <i class="fas fa-undo"></i>
+                        </a>
+                      <% end %>
+                      <span class="call-session-override-status"></span>
+                    </span>
+                  <% end %>
+                </td>
+                <td>
+                  <strong class="call-session-override-modification-deadline"><%= deadline.strftime('%d/%m/%Y') %></strong>
+                  <% if alert_label %>
+                    <span class="status_tag call-session-override-alert-tag"><%= alert_label %></span>
+                  <% end %>
+                  <% if slot[:locked] %>
+                    <span class="call-session-override-deadline-passed">Délai dépassé</span>
+                  <% end %>
+                </td>
+                <td>
+                  <span class="txt-grey"><%= call_session_slots_sms_label(slot) %> <span class="call-session-override-sms-date"><%= slot[:sms_date].strftime('%d/%m/%Y') %></span></span>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </section>
     <% end %>
   </div>
 </div>

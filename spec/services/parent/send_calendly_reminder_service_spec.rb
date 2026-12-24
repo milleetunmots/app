@@ -143,7 +143,7 @@ RSpec.describe Parent::SendCalendlyReminderService do
 
     context "when today is the last day of the family's booking window" do
       before do
-        FactoryBot.create(:call_session_date_override,
+        FactoryBot.create(:call_session_date_override, :saved_earlier,
                           admin_user: supporter,
                           group: group,
                           call_session: 1,
@@ -158,7 +158,7 @@ RSpec.describe Parent::SendCalendlyReminderService do
 
     context "when the supporter's custom booking window is already over" do
       before do
-        FactoryBot.create(:call_session_date_override,
+        FactoryBot.create(:call_session_date_override, :saved_earlier,
                           admin_user: supporter,
                           group: group,
                           call_session: 1,

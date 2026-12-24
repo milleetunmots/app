@@ -210,7 +210,7 @@ RSpec.describe Parent::SendBeforeCallsMessageDailyService do
 
     context 'when the feature was reactivated after the default J-3 but the supporter customized a later booking window' do
       let!(:override) do
-        FactoryBot.create(:call_session_date_override,
+        FactoryBot.create(:call_session_date_override, :saved_earlier,
                           admin_user: supporter,
                           group: group,
                           call_session: 1,
@@ -238,7 +238,7 @@ RSpec.describe Parent::SendBeforeCallsMessageDailyService do
 
     context 'when the supporter customized the booking window with a later start date' do
       let!(:override) do
-        FactoryBot.create(:call_session_date_override,
+        FactoryBot.create(:call_session_date_override, :saved_earlier,
                           admin_user: supporter,
                           group: group,
                           call_session: 1,
@@ -263,7 +263,7 @@ RSpec.describe Parent::SendBeforeCallsMessageDailyService do
 
     context "when the supporter's customized booking window is already over" do
       let!(:override) do
-        FactoryBot.create(:call_session_date_override,
+        FactoryBot.create(:call_session_date_override, :saved_earlier,
                           admin_user: supporter,
                           group: group,
                           call_session: 1,

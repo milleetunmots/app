@@ -8,30 +8,16 @@
     return meta ? meta.getAttribute('content') : '';
   };
 
-  var setBorder = function($container, persisted) {
-    var $row = $container.closest('tr');
-    var $cell = $row.find('.call-session-override-border');
-    if (!$cell.length) return;
-
-    $cell.toggleClass('call-session-override-border--persisted', persisted);
-    $cell.toggleClass('call-session-override-border--alert', !persisted && $cell.data('alert') === true);
-  };
-
-  var setDeadlineDateColor = function($container, persisted) {
-    var $row = $container.closest('tr');
-    var $deadline = $row.find('.call-session-override-modification-deadline');
-    if (!$deadline.length) return;
-
-    var $cell = $row.find('.call-session-override-border');
-    if (!$cell.length) return;
-
-    $deadline.toggleClass('call-session-override-modification-deadline--alert', !persisted && $cell.data('alert') === true);
-  };
-
   var setError = function($container, text) {
     var $status = $container.find('.call-session-override-status');
     if (!$status.length) return;
     $status.text(text).addClass('call-session-override-status--error');
+  };
+
+  var showErrors = function($container, xhr) {
+    var errors = (xhr.responseJSON && xhr.responseJSON.errors) || ['Erreur'];
+    setError($container, errors.join(', '));
+    toastr.error(errors.join(', '));
   };
 
   var setResetPersisted = function($container, persisted) {
@@ -53,15 +39,32 @@
     return dd + '/' + mm + '/' + date.getUTCFullYear();
   };
 
-  var updateSmsDate = function($container) {
-    var $sms = $container.closest('tr').find('.call-session-override-sms-date');
-    if (!$sms.length) return;
-    var startVal = $container.find('.call-session-override-start').val();
-    if (!startVal) { $sms.text(''); return; }
-    var parts = startVal.split('-');
+  var daysBefore = function(isoDate, days) {
+    var parts = isoDate.split('-');
     var d = new Date(Date.UTC(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
-    d.setUTCDate(d.getUTCDate() - 3);
-    $sms.text(formatFr(d));
+    d.setUTCDate(d.getUTCDate() - days);
+    return formatFr(d);
+  };
+
+  // Le SMS part 3 jours avant le début de la plage ; la plage reste modifiable jusqu'à la veille.
+  var updateDates = function($container) {
+    var $row = $container.closest('tr');
+    var startVal = $container.find('.call-session-override-start').val();
+    $row.find('.call-session-override-sms-date').text(startVal ? daysBefore(startVal, 3) : '');
+    $row.find('.call-session-override-modification-deadline').text(startVal ? daysBefore(startVal, 4) : '');
+  };
+
+  // Une plage personnalisée n'a pas d'étiquette ; réinitialisée, elle reprend celle de sa session.
+  var setAlert = function($container, persisted) {
+    var $row = $container.closest('tr');
+    var label = $row.data('sessionAlertLabel');
+    var shown = !persisted && !!label;
+    $row.toggleClass('call-session-override-row--alert', shown);
+    $row.find('.call-session-override-alert-tag').remove();
+    if (shown) {
+      $('<span class="status_tag call-session-override-alert-tag"></span>').text(label)
+        .insertAfter($row.find('.call-session-override-modification-deadline'));
+    }
   };
 
   var persistOverride = function($container, upsertUrl) {
@@ -82,13 +85,11 @@
       }
     }).done(function() {
       setResetPersisted($container, true);
-      setBorder($container, true);
-      setDeadlineDateColor($container, true);
+      updateDates($container);
+      setAlert($container, true);
       toastr.success('Enregistré');
     }).fail(function(xhr) {
-      var errors = (xhr.responseJSON && xhr.responseJSON.errors) || ['Erreur'];
-      setError($container, errors.join(', '));
-      toastr.error(errors.join(', '));
+      showErrors($container, xhr);
     });
   };
 
@@ -98,10 +99,6 @@
     var sessionStart = $container.data('sessionStart');
     var sessionEnd = $container.data('sessionEnd');
 
-    $start.val(sessionStart).attr('max', sessionEnd);
-    $end.val(sessionEnd).attr('min', sessionStart);
-    updateResetVisibility($container);
-    updateSmsDate($container);
     $.ajax({
       url: resetUrl,
       type: 'DELETE',
@@ -112,12 +109,15 @@
         call_session: $container.data('callSession')
       }
     }).done(function() {
-      toastr.success('Réinitialisé');
+      $start.val(sessionStart).attr('max', sessionEnd);
+      $end.val(sessionEnd).attr('min', sessionStart);
+      updateResetVisibility($container);
+      updateDates($container);
       setResetPersisted($container, false);
-      setBorder($container, false);
-      setDeadlineDateColor($container, false);
-    }).fail(function() {
-      setError($container, 'Erreur');
+      setAlert($container, false);
+      toastr.success('Réinitialisé');
+    }).fail(function(xhr) {
+      showErrors($container, xhr);
     });
   };
 
@@ -140,7 +140,6 @@
         $end.attr('min', $start.val());
         $end.attr('max', $end.val());
         updateResetVisibility($container);
-        updateSmsDate($container);
         persistOverride($container, upsertUrl);
       });
 

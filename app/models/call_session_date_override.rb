@@ -36,8 +36,34 @@ class CallSessionDateOverride < ApplicationRecord
   validates :start_date, :end_date, presence: true
   validate :start_date_before_or_equal_end_date
   validate :dates_within_group_call_session
+  validate :start_date_not_before_minimum
+
+  # Le SMS de prise de RDV part au plus tôt le lendemain de la modification.
+  def self.minimum_start_date
+    Time.zone.today + (Parent::SendBeforeCallsMessageDailyService::SMS_OFFSET_DAYS + 1).days
+  end
+
+  def resettable?
+    session_start_date.blank? || session_start_date >= self.class.minimum_start_date
+  end
+
+  def locked?
+    current_start_date = start_date_in_database || session_start_date
+    current_start_date.present? && current_start_date < self.class.minimum_start_date
+  end
 
   private
+
+  def session_start_date
+    group&.read_attribute("call#{call_session}_start_date")
+  end
+
+  def start_date_not_before_minimum
+    minimum = self.class.minimum_start_date
+    return if start_date.blank? || start_date >= minimum
+
+    errors.add(:base, :invalid, message: "La plage de RDV ne peut pas commencer avant le #{minimum.strftime('%d/%m/%Y')}.")
+  end
 
   def start_date_before_or_equal_end_date
     return if start_date.blank? || end_date.blank?
