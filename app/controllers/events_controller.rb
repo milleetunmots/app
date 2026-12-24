@@ -23,8 +23,11 @@ class EventsController < ApplicationController
     end
   end
 
+  # Un appel par destinataire et par changement de statut : sous une rafale de
+  # plusieurs milliers d'accusés, on ne fait que mettre en file. « En attente »
+  # (0) est le statut de création des events : inutile de le traiter.
   def update_status
-    Events::TextMessage::UpdateTextMessageStatusJob.perform_later(params[:id_message], params[:statut])
+    Events::TextMessage::UpdateTextMessageStatusJob.perform_later(params[:id_message], params[:statut], params[:numero]) unless params[:statut] == '0'
     head :ok
   end
 
